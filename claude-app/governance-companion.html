@@ -109,7 +109,9 @@ select{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1
 .reg{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg)}
 .reg summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:start}
 .reg summary::-webkit-details-marker{display:none}
-.reg summary b{font-weight:500}
+.reg summary b,.rhead b{font-weight:500}
+.rhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:start}
+.srcs{font-size:13px;margin:8px 0 0;overflow-wrap:anywhere}
 .reg .when{font-size:13px;color:var(--ink2)}
 .reg .body{font-size:14px;margin-top:10px;color:var(--ink2)}
 .reg .why{font-size:14px;margin-top:6px;color:var(--ink)}
@@ -164,7 +166,7 @@ select{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1
       <h1>Governance Companion</h1>
       <p>Assess your AI governance against the six essential practices, see which Australian laws and frameworks apply to you, and get a 90-day plan.</p>
     </div>
-    <div class="stamp"><b>Snapshot 27 Nov 2026</b>Regulatory content checked against public sources on this date. Laws move: verify before you act.</div>
+    <div class="stamp"><b>Snapshot 29 Nov 2026</b>Regulatory content checked against public sources on this date. Laws move: verify before you act.</div>
   </div>
 </header>
 
@@ -173,7 +175,6 @@ select{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1
     <button class="tab" data-view="assess" id="tab-assess">Assessment<small>Profile + seven sections</small></button>
     <button class="tab" data-view="report" id="tab-report">Your report<small>Scores, gaps, 90-day plan</small></button>
     <button class="tab" data-view="map" id="tab-map">Regulatory map<small>What applies, by status</small></button>
-    <button class="tab" data-view="changes" id="tab-changes">What's changed<small>Since the original app</small></button>
     <button class="tab" data-view="tutor" id="tab-tutor">Ask the tutor<small>Questions answered by Claude</small></button>
     <hr>
     <div class="steps" id="steps"></div>
@@ -182,9 +183,12 @@ select{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1
 </div>
 <div class="toast" id="toast" hidden></div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 {
-const TODAY = "2026-11-27";
+const SNAP = "2026-11-29";
+const TODAY = (() => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); })();
+const fmtDate = iso => new Date(iso+"T00:00:00").toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"});
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -314,118 +318,143 @@ const SECTIONS = [
    gap:"Assess workload, pace, surveillance and discrimination risks from digital work systems, and consult workers before the s 21A duty commences."},
   {id:"q-eu",show:p=>p.flags.includes("eu"),tag:"EU exposure",label:"Have you worked out whether the EU AI Act applies to any of your AI systems?",ref:"EU AI Act · Digital Omnibus provisional agreement (May 2026)",
    opts:[[0,"No","Not assessed."],[1,"Aware","Not yet scoped."],[2,"Scoped","Roles (provider/deployer) and risk classes identified."],[3,"Managed","Obligations mapped to dates; AI literacy in place."]],
-   gap:"Classify each AI system you place on the EU market or use with EU users, and plan to the revised high-risk dates (Dec 2027 / Aug 2028, subject to final adoption)."},
+   gap:"Classify each AI system you place on the EU market or use with EU users, and plan to the revised high-risk dates (2 Dec 2027 for stand-alone uses, 2 Aug 2028 for AI in regulated products)."},
   {id:"q-children",show:p=>p.flags.includes("children"),tag:"Children",label:"Have you assessed AI use that involves children's personal information?",ref:"Children's Online Privacy Code (OAIC, registration expected Dec 2026) · Online Safety Act",
    opts:[[0,"No","Not assessed."],[1,"Aware","Following the code."],[2,"Assessed","Children's data in AI identified."],[3,"Controlled","Minimised, defaults set to high privacy, reviewed against the code."]],
    gap:"Identify where children's data meets AI, minimise it, and prepare for the Children's Online Privacy Code."}
  ]}
 ];
 
-/* ---------- Regulatory snapshot (27 Nov 2026) ---------- */
-/* conf: "official" = confirmed against a government source in search results; "reported" = law-firm/news reporting only */
+/* ---------- Regulatory snapshot (29 Nov 2026) ---------- */
+/* src: official sources only (regulator, legislation, standards body or issuing body). */
 const isAPP = p => p.turnover==="over" || ["health","apra","afs"].includes(p.sector);
 const big = p => ["medium","large"].includes(p.size);
 const REGS = [
- {id:"ai6",name:"Guidance for AI Adoption (AI6)",by:"National AI Centre",status:"voluntary",date:"Oct 2025",new:true,conf:"official",
+ {id:"ai6",name:"Guidance for AI Adoption (AI6)",by:"National AI Centre",status:"voluntary",date:"Oct 2025",
   what:"Australia's national baseline for responsible AI, replacing the 10-guardrail Voluntary AI Safety Standard (VAISS). Six essential practices: decide who is accountable; understand impacts and plan accordingly; measure and manage risks; share essential information; test and monitor; maintain human control. Two versions: Foundations (getting started) and Implementation practices (mature or higher-risk use). Covers developers as well as deployers, with a VAISS crosswalk.",
-  rel:p=>"direct",why:p=>big(p)?"Use the Implementation practices version; map existing VAISS work using the crosswalk.":"Start with the Foundations version: it is written for organisations getting started.",url:"https://www.industry.gov.au/publications/guidance-for-ai-adoption"},
- {id:"nap",name:"National AI Plan",by:"Australian Government",status:"guidance",date:"2 Dec 2025",new:true,conf:"official",
-  what:"National strategy to 2030. The proposed mandatory guardrails for high-risk AI (Sept 2024) were put on hold; the government relies on existing laws, updated case by case, plus a new AI Safety Institute.",
-  rel:p=>"indirect",why:p=>"There is still no general AI Act for ordinary businesses: your obligations come from existing privacy, consumer, workplace, sector and directors' duties law.",url:"https://www.industry.gov.au/publications/national-ai-plan/keep-australians-safe"},
- {id:"frontier",name:"Frontier AI safety and security protections",by:"Prime Minister / DISR",status:"announced",date:"10 Nov 2026",new:true,conf:"reported",
-  what:"Government will legislate mandatory safety and security obligations for frontier AI companies operating in Australia, through Australian AI Standards legislation enforced by a new AI regulator with significant penalties. Reported duties: stronger security controls, independent model evaluations, published safety frameworks and incident notification. No draft bill yet; which companies count as frontier is not yet defined.",
-  rel:p=>p.uses.includes("build")||p.sector==="digital"?"direct":"indirect",why:p=>p.uses.includes("build")?"Watch the definition of frontier AI closely: if you build or fine-tune large models it may reach you.":"Applies to model developers, not users. Ask your AI vendors how they will comply.",url:"https://www.pm.gov.au/media/new-australian-ai-safety-and-security-protections"},
- {id:"aisi",name:"Australian AI Safety Institute",by:"DISR",status:"guidance",date:"2026",new:true,conf:"official",
-  what:"Monitors and tests advanced AI, advises regulators and publishes research. Funded at about $29.9m; joining the International Network of AI Safety Institutes.",
-  rel:p=>"indirect",why:p=>"Follow its publications for risk signals about the tools you rely on.",url:"https://industry.gov.au/science-technology-and-innovation/technology/artificial-intelligence/ai-safety-institute"},
- {id:"adm",name:"Privacy Act: automated decision-making transparency",by:"APP 1.7–1.9, POLA Act 2024",status:"commencing",date:"10 Dec 2026",new:false,conf:"reported",
-  what:"APP entities must say in their privacy policy what kinds of personal information are used, and what kinds of decisions are made, where a computer program makes, or substantially and directly assists, a decision that could significantly affect an individual's rights or interests.",
-  show:p=>isAPP(p)||p.uses.includes("adm"),rel:p=>p.uses.includes("adm")&&isAPP(p)?"direct":"check",why:p=>isAPP(p)?(p.uses.includes("adm")?"You told us AI is used in decisions about individuals: this is a deadline for you.":"Confirm in writing that none of your systems make in-scope decisions."):"Likely out of scope while you remain a small business under $3m turnover, unless an exception applies (e.g. health services, trading in personal information).",url:"https://www.lawteam.com.au/articles/australian-privacy-laws-are-changing-again"},
- {id:"apps",name:"Privacy Act 1988 and the Australian Privacy Principles",by:"OAIC",status:"in-force",date:"In force",conf:"official",
+  rel:p=>"direct",why:p=>big(p)?"Use the Implementation practices version; map existing VAISS work using the crosswalk.":"Start with the Foundations version: it is written for organisations getting started.",
+  src:[["DISR: Guidance for AI Adoption","https://www.industry.gov.au/publications/guidance-for-ai-adoption"],["National AI Centre: AI6 Foundations","https://www.ai.gov.au/staying-safe-and-responsible/essential-ai-practices/guidance-ai-adoption-foundations"]]},
+ {id:"nap",name:"National AI Plan",by:"Australian Government",status:"guidance",date:"2 Dec 2025",
+  what:"National strategy to 2030. The proposed mandatory guardrails for high-risk AI (Sept 2024) were put on hold; the government relies on existing laws and regulators, updated case by case, plus a new AI Safety Institute.",
+  rel:p=>"indirect",why:p=>"There is still no general AI Act for ordinary businesses: your obligations come from existing privacy, consumer, workplace, sector and directors' duties law.",
+  src:[["DISR: National AI Plan","https://www.industry.gov.au/publications/national-ai-plan/keep-australians-safe"]]},
+ {id:"frontier",name:"Frontier AI safety and security protections",by:"Prime Minister",status:"announced",date:"10 Nov 2026",
+  what:"Government will legislate mandatory safety and security protections for frontier AI companies operating in Australia, through AI Standards legislation enforced by a new targeted AI safety regulator working with the AI Safety Institute. Announced obligations include security controls, managing serious risks, independent model evaluation, rapid incident notification and published safety frameworks. No bill released yet; which companies count as frontier is not yet defined.",
+  rel:p=>p.uses.includes("build")||p.sector==="digital"?"direct":"indirect",why:p=>p.uses.includes("build")?"Watch the definition of frontier AI closely: if you build or fine-tune large models it may reach you.":"Applies to model developers, not users. Ask your AI vendors how they will comply.",
+  src:[["Prime Minister: New AI safety and security protections","https://www.pm.gov.au/media/new-australian-ai-safety-and-security-protections"]]},
+ {id:"aisi",name:"Australian AI Safety Institute",by:"DISR",status:"guidance",date:"2026",
+  what:"Monitors and tests advanced AI, advises government and regulators, and publishes research on emerging AI capabilities, risks and harms.",
+  rel:p=>"indirect",why:p=>"Follow its publications for risk signals about the tools you rely on.",
+  src:[["DISR: AI Safety Institute","https://industry.gov.au/science-technology-and-innovation/technology/artificial-intelligence/ai-safety-institute"]]},
+ {id:"adm",name:"Privacy Act: automated decision-making transparency (APP 1.7–1.9)",by:"OAIC",status:"commencing",date:"10 Dec 2026",
+  what:"APP entities that arrange for a computer program to make, or inform, decisions that could significantly affect individuals' rights or interests must describe in their privacy policy the kinds of personal information used and the kinds of decisions made. The OAIC says a decision can be in scope even where the program does not make the whole decision or a human reviews it.",
+  show:p=>isAPP(p)||p.uses.includes("adm"),rel:p=>p.uses.includes("adm")&&isAPP(p)?"direct":"check",why:p=>isAPP(p)?(p.uses.includes("adm")?"You told us AI is used in decisions about individuals: this is a deadline for you.":"Confirm in writing that none of your systems make or inform in-scope decisions."):"Likely out of scope while you remain a small business under $3m turnover, unless an exception applies (e.g. health services, trading in personal information).",
+  src:[["OAIC: APP 1.7–1.9 transparency fact sheet","https://www.oaic.gov.au/__data/assets/pdf_file/0021/269013/APP-1.7-1.9-Transparency-Obligation-Fact-Sheet.PDF"],["OAIC: APP Guidelines Chapter 1","https://www.oaic.gov.au/privacy/australian-privacy-principles/australian-privacy-principles-guidelines/chapter-1-app-1-open-and-transparent-management-of-personal-information"]]},
+ {id:"apps",name:"Privacy Act 1988 and the Australian Privacy Principles",by:"OAIC",status:"in-force",date:"In force",
   what:"Collection, use, disclosure, quality, security and transparency rules apply to personal information entered into or produced by AI. The small business exemption (turnover $3m or less) still applies; removing it has been proposed but not legislated.",
-  show:p=>p.flags.includes("pi")||isAPP(p),rel:p=>isAPP(p)?"direct":"check",why:p=>isAPP(p)?"You are likely an APP entity.":"You may be exempt as a small business, but contracts, the privacy tort and customer trust still apply.",url:"https://www.oaic.gov.au/"},
- {id:"tort",name:"Statutory tort for serious invasions of privacy",by:"Privacy Act Sch 2",status:"in-force",date:"Since Jun 2025",new:true,conf:"reported",
-  what:"Individuals can sue for serious, intentional or reckless intrusion on seclusion or misuse of information. Not limited to APP entities, so small businesses are exposed. AI surveillance, deepfakes and misuse of personal data are obvious risks.",
-  rel:p=>p.flags.includes("pi")?"direct":"check",why:p=>"Applies regardless of turnover.",url:"https://www.ashurstperkinscoie.com/en/insights/data-bytes-au-key-australian-privacy-updates-so-far-in-2026/"},
- {id:"t2",name:"Privacy reform tranche 2 (exposure draft)",by:"Attorney-General's Department",status:"proposed",date:"31 Aug 2026",new:true,conf:"reported",
-  what:"Privacy Amendment (Personal Data Protection) Bill 2026 exposure draft; submissions closed 18 Sep 2026. Reported to propose a fair and reasonable test for handling personal information. Commentators note no standalone AI rules beyond the enacted ADM transparency. Not law.",
-  rel:p=>"indirect",why:p=>"Plan for privacy rules to tighten; build personal-information controls into AI use now.",url:"https://jws.com.au/what-we-think/second-tranche-of-australian-privacy-act-reform-exposure-draft-legislation-key-proposals-and-practical-implications/"},
- {id:"oaic",name:"OAIC guidance on AI products and on training generative AI",by:"OAIC",status:"guidance",date:"Oct 2024",conf:"official",
-  what:"How the APPs apply when you use commercially available AI products, and when you develop or train generative AI models: avoid putting personal (especially sensitive) information into public tools, update notices, run privacy impact assessments, check accuracy.",
-  show:p=>p.flags.includes("pi")||isAPP(p),rel:p=>"direct",why:p=>"The regulator's own view of good practice for AI and personal information.",url:"https://www.oaic.gov.au/"},
- {id:"children",name:"Children's Online Privacy Code",by:"OAIC",status:"commencing",date:"Dec 2026 (expected registration)",new:true,conf:"official",
-  what:"A code required by the 2024 privacy amendments for online services likely to be accessed by children. Exposure draft released; OAIC has said it will register the code by December 2026.",
-  show:p=>p.flags.includes("children"),rel:p=>"direct",why:p=>"You said children use your services.",url:"https://www.oaic.gov.au/privacy/privacy-registers/privacy-codes/childrens-online-privacy-code"},
- {id:"acl",name:"Australian Consumer Law",by:"ACCC / Treasury",status:"in-force",date:"In force; review Oct 2025",new:true,conf:"official",
+  show:p=>p.flags.includes("pi")||isAPP(p),rel:p=>isAPP(p)?"direct":"check",why:p=>isAPP(p)?"You are likely an APP entity.":"You may be exempt as a small business, but contracts, the privacy tort and customer trust still apply.",
+  src:[["OAIC: Read the Australian Privacy Principles","https://www.oaic.gov.au/privacy/australian-privacy-principles/read-the-australian-privacy-principles"]]},
+ {id:"tort",name:"Statutory tort for serious invasions of privacy",by:"Privacy Act Sch 2",status:"in-force",date:"Since 10 Jun 2025",
+  what:"Individuals can sue for serious, intentional or reckless intrusion upon seclusion or misuse of information, without proving damage. Not limited to APP entities, so small businesses are exposed. AI surveillance, deepfakes and misuse of personal data are obvious risks.",
+  rel:p=>p.flags.includes("pi")?"direct":"check",why:p=>"Applies regardless of turnover.",
+  src:[["OAIC: Statutory tort for serious invasions of privacy","https://www.oaic.gov.au/privacy/your-privacy-rights/more-privacy-rights/statutory-tort-for-serious-invasions-of-privacy"]]},
+ {id:"t2",name:"Privacy reform tranche 2 (exposure draft)",by:"Attorney-General's Department",status:"proposed",date:"31 Aug 2026",
+  what:"Privacy Amendment (Personal Data Protection) Bill 2026 exposure draft; consultation closed 18 Sep 2026. Proposals include a broader definition of personal information and precise geolocation data as sensitive information. Not law.",
+  rel:p=>"indirect",why:p=>"Plan for privacy rules to tighten; build personal-information controls into AI use now.",
+  src:[["AGD: Privacy Reform consultation","https://consultations.ag.gov.au/rights-and-protections/privacy-reform/"]]},
+ {id:"oaic",name:"OAIC guidance on AI products and on training generative AI",by:"OAIC",status:"guidance",date:"Oct 2024",
+  what:"How the APPs apply when you use commercially available AI products, and when you develop or train generative AI models. The OAIC recommends not entering personal (especially sensitive) information into publicly available AI tools, and treats AI-generated or inferred information about a person as personal information.",
+  show:p=>p.flags.includes("pi")||isAPP(p),rel:p=>"direct",why:p=>"The regulator's own view of good practice for AI and personal information.",
+  src:[["OAIC: Using commercially available AI products","https://www.oaic.gov.au/privacy/privacy-guidance-for-organisations-and-government-agencies/guidance-on-privacy-and-the-use-of-commercially-available-ai-products"],["OAIC: Developing and training generative AI","https://www.oaic.gov.au/privacy/privacy-guidance-for-organisations-and-government-agencies/guidance-on-privacy-and-developing-and-training-generative-ai-models"]]},
+ {id:"children",name:"Children's Online Privacy Code",by:"OAIC",status:"commencing",date:"Dec 2026 (expected registration)",
+  what:"A code required by the 2024 privacy amendments for online services likely to be accessed by children. Exposure draft released; the OAIC expects to register the code by December 2026.",
+  show:p=>p.flags.includes("children"),rel:p=>"direct",why:p=>"You said children use your services.",
+  src:[["OAIC: Children's Online Privacy Code","https://www.oaic.gov.au/privacy/privacy-registers/privacy-codes/childrens-online-privacy-code"]]},
+ {id:"acl",name:"Australian Consumer Law",by:"ACCC / Treasury",status:"in-force",date:"In force; review Oct 2025",
   what:"Overstating what your AI can do, chatbot misstatements and unfair practices are caught by existing law. Treasury's review of AI and the ACL (final report Oct 2025) found the law fit for purpose, with minor technical changes flagged.",
-  rel:p=>p.uses.includes("chatbot")?"direct":"check",why:p=>p.uses.includes("chatbot")?"Your chatbot's statements can be treated as your statements.":"Check your marketing claims about AI.",url:"https://treasury.gov.au/review/review-ai-and-australian-consumer-law"},
- {id:"directors",name:"Directors' duties and the AICD Director's Guide to AI Governance (v2)",by:"Corporations Act / AICD & UTS HTI",status:"guidance",date:"Jun 2026 (v2)",new:true,conf:"reported",
-  what:"Directors' duty of care and diligence extends to oversight of material AI risk. Version 2 of A Director's Guide to AI Governance (June 2026) updates the eight elements, with an SME and NFP board summary and checklist.",
-  show:p=>p.flags.includes("board")||big(p),rel:p=>"direct",why:p=>big(p)?"Use the full guide with your board.":"Use the SME and NFP board summary and checklist.",url:"https://www.aicd.com.au/news-media/research-and-reports/a-directors-guide-to-ai-governance"},
- {id:"cyber",name:"Cyber Security Act 2024: ransomware payment reporting",by:"Home Affairs / ASD",status:"in-force",date:"Since 30 May 2025",new:true,conf:"official",
+  rel:p=>p.uses.includes("chatbot")?"direct":"check",why:p=>p.uses.includes("chatbot")?"Your chatbot's statements can be treated as your statements.":"Check your marketing claims about AI.",
+  src:[["Treasury: Review of AI and the Australian Consumer Law","https://treasury.gov.au/review/review-ai-and-australian-consumer-law"]]},
+ {id:"directors",name:"Directors' duties and the AICD Director's Guide to AI Governance (v2)",by:"Corporations Act s 180 / AICD",status:"guidance",date:"In force; guide v2 2026",
+  what:"Directors must act with the care and diligence of a reasonable person in their position, which extends to oversight of material AI risk; relying on management or advisers does not discharge the duty. Version 2 of A Director's Guide to AI Governance (AICD with UTS Human Technology Institute) adds an SME and NFP board summary and checklist.",
+  show:p=>p.flags.includes("board")||big(p),rel:p=>"direct",why:p=>big(p)?"Use the full guide with your board.":"Use the SME and NFP board summary and checklist.",
+  src:[["ASIC: Managing your director obligations","https://www.asic.gov.au/for-business-and-companies/small-business-director-essentials/managing-your-director-obligations"],["AICD: A Director's Guide to AI Governance","https://www.aicd.com.au/news-media/research-and-reports/a-directors-guide-to-ai-governance"]]},
+ {id:"cyber",name:"Cyber Security Act 2024: ransomware payment reporting",by:"Home Affairs / ASD",status:"in-force",date:"Since 30 May 2025",
   what:"Businesses with annual turnover over $3m, and critical infrastructure entities, must report ransomware payments to the Australian Signals Directorate within 72 hours. AI-enabled attacks and AI tools with system access widen the attack surface.",
-  show:p=>p.turnover==="over"||p.flags.includes("ci"),rel:p=>"direct",why:p=>"Your turnover or critical infrastructure status brings you in.",url:"https://www.homeaffairs.gov.au/cyber-security-subsite/files/factsheet-ransomware-payment-reporting.pdf"},
- {id:"whs",name:"NSW WHS Amendment (Digital Work Systems) Act 2026",by:"NSW Parliament / SafeWork NSW",status:"commencing",date:"Assented 18 Feb 2026; s 21A on proclamation",new:true,conf:"official",
-  what:"New s 21A duty: so far as reasonably practicable, ensure workers' health and safety is not put at risk by work allocated through a digital work system (algorithms, AI, automation, online platforms). The main duty starts on proclamation, no earlier than one month after SafeWork NSW publishes guidelines. We could not confirm a commencement date as at 27 Nov 2026.",
-  show:p=>p.flags.includes("nsw"),rel:p=>p.uses.includes("workforce")||p.uses.includes("agents")?"direct":"check",why:p=>p.uses.includes("workforce")?"You use AI to allocate or monitor work in NSW.":"Relevant if any algorithm or AI allocates or monitors NSW workers' tasks.",url:"https://www.safework.nsw.gov.au/legal-obligations/legislation/accordians/work-health-and-safety-amendment-digital-work-systems-act-2026-amendment-act"},
- {id:"emp",name:"Anti-discrimination, Fair Work and WHS laws",by:"Commonwealth and states",status:"in-force",date:"In force",conf:"official",
+  show:p=>p.turnover==="over"||p.flags.includes("ci"),rel:p=>"direct",why:p=>"Your turnover or critical infrastructure status brings you in.",
+  src:[["Home Affairs: Ransomware payment reporting fact sheet","https://www.homeaffairs.gov.au/cyber-security-subsite/files/factsheet-ransomware-payment-reporting.pdf"]]},
+ {id:"whs",name:"NSW WHS Amendment (Digital Work Systems) Act 2026",by:"SafeWork NSW",status:"commencing",date:"Assented 18 Feb 2026; s 21A on proclamation",
+  what:"New s 21A duty: so far as reasonably practicable, ensure workers' health and safety is not put at risk by work allocated through a digital work system (algorithms, AI, automation, online platforms). The main duty starts on proclamation, no earlier than one month after SafeWork NSW publishes guidelines. We could not confirm a commencement date as at 29 Nov 2026.",
+  show:p=>p.flags.includes("nsw"),rel:p=>p.uses.includes("workforce")||p.uses.includes("agents")?"direct":"check",why:p=>p.uses.includes("workforce")?"You use AI to allocate or monitor work in NSW.":"Relevant if any algorithm or AI allocates or monitors NSW workers' tasks.",
+  src:[["SafeWork NSW: Digital Work Systems Act 2026","https://www.safework.nsw.gov.au/legal-obligations/legislation/accordians/work-health-and-safety-amendment-digital-work-systems-act-2026-amendment-act"]]},
+ {id:"emp",name:"Anti-discrimination, Fair Work and WHS laws",by:"Australian Human Rights Commission",status:"in-force",date:"In force",
   what:"Existing laws apply to AI in recruitment, rostering, performance management and eligibility decisions. Biased outputs can be unlawful discrimination even when unintended.",
-  show:p=>p.uses.includes("workforce")||p.uses.includes("adm"),rel:p=>"direct",why:p=>"You use AI in decisions about people.",url:""},
- {id:"copyright",name:"Copyright Act: no text-and-data-mining exception for AI",by:"Attorney-General",status:"in-force",date:"27 Oct 2025 decision",new:true,conf:"reported",
-  what:"Government ruled out a text-and-data-mining exception for AI training; licensing and consent remain the route. A Copyright and AI Reference Group continues work on related issues.",
-  show:p=>p.uses.includes("build")||p.uses.includes("genai")||p.sector==="digital",rel:p=>p.uses.includes("build")?"direct":"check",why:p=>p.uses.includes("build")?"Check rights in any data you train or fine-tune on.":"Check licences before publishing AI-generated content commercially.",url:"https://www.itnews.com.au/news/government-rules-out-ai-training-exemption-in-copyright-laws-621309"},
- {id:"aml",name:"AML/CTF Act reforms (tranche 2)",by:"AUSTRAC",status:"in-force",date:"1 Jul 2026",new:true,conf:"official",
-  what:"Accountants, lawyers, conveyancers and real estate professionals providing designated services are regulated from 1 Jul 2026 (enrolment by 29 Jul 2026), and need an AML/CTF program and compliance officer. AI used in due diligence or transaction monitoring must be explainable and evidenced.",
-  show:p=>p.flags.includes("aml")||["accounting","legal","afs","apra"].includes(p.sector),rel:p=>p.flags.includes("aml")?"direct":"check",why:p=>p.flags.includes("aml")?"You told us you provide designated services.":"Check whether any service you offer is a designated service.",url:"https://www.austrac.gov.au/newly-regulated-businesses-get-ready-reforms"},
- {id:"apra",name:"APRA letter on AI, with CPS 230 and CPS 234",by:"APRA",status:"in-force",date:"Letter 30 Apr 2026",new:true,conf:"official",
+  show:p=>p.uses.includes("workforce")||p.uses.includes("adm"),rel:p=>"direct",why:p=>"You use AI in decisions about people.",
+  src:[["AHRC: AI and recruitment compliance checklist","https://humanrights.gov.au/resource-hub/by-resource-type/publications/technology-and-human-rights/ai-and-recruitment-compliance-checklist"],["AHRC: AI and anti-discrimination","https://humanrights.gov.au/about/news/media-releases/artificial-intelligence-and-anti-discrimination-major-new-publication"]]},
+ {id:"copyright",name:"Copyright Act: no text-and-data-mining exception for AI",by:"Attorney-General",status:"in-force",date:"Oct 2025 decision",
+  what:"Government ruled out a text-and-data-mining exception for AI training; licensing and consent remain the route. The Copyright and AI Reference Group is working on licensing, copyright in AI-generated material and cheaper enforcement.",
+  show:p=>p.uses.includes("build")||p.uses.includes("genai")||p.sector==="digital",rel:p=>p.uses.includes("build")?"direct":"check",why:p=>p.uses.includes("build")?"Check rights in any data you train or fine-tune on.":"Check licences before publishing AI-generated content commercially.",
+  src:[["Attorney-General: copyright and AI announcement","https://ministers.ag.gov.au/media-centre/albanese-government-ensure-australia-prepared-future-copyright-challenges-emerging-ai-26-10-2025"],["AGD: Copyright and AI Reference Group","https://www.ag.gov.au/rights-and-protections/copyright/copyright-and-artificial-intelligence-reference-group-cairg"]]},
+ {id:"aml",name:"AML/CTF Act reforms",by:"AUSTRAC",status:"in-force",date:"31 Mar 2026; tranche 2 from 1 Jul 2026",
+  what:"Updated obligations for existing reporting entities started 31 Mar 2026 (some deferred by transitional rules). Accountants, lawyers, conveyancers and real estate professionals providing designated services are regulated from 1 Jul 2026, and need an AML/CTF program and compliance officer. AI used in due diligence or transaction monitoring must be explainable and evidenced.",
+  show:p=>p.flags.includes("aml")||["accounting","legal","afs","apra"].includes(p.sector),rel:p=>p.flags.includes("aml")?"direct":"check",why:p=>p.flags.includes("aml")?"You told us you provide designated services.":"Check whether any service you offer is a designated service.",
+  src:[["AUSTRAC: About the AML/CTF reforms","https://www.austrac.gov.au/industry-and-business/about-amlctf-reforms/about-reforms"],["AUSTRAC: Newly regulated businesses","https://www.austrac.gov.au/newly-regulated-businesses-get-ready-reforms"]]},
+ {id:"apra",name:"APRA letter on AI, with CPS 230 and CPS 234",by:"APRA",status:"in-force",date:"Letter 30 Apr 2026",
   what:"APRA's letter sets minimum expectations for AI risk management and governance, including AI agents, anchored in CPS 220, CPS 230, CPS 234 and CPS 510. CPS 230 applies from 1 Jul 2025, with pre-existing service provider arrangements due by 1 Jul 2026. Many AI vendors may be material service providers.",
-  show:p=>p.sector==="apra",rel:p=>"direct",why:p=>"You are APRA-regulated.",url:"https://www.apra.gov.au/news-and-publications/apra-calls-for-a-step-change-ai-related-risk-management-and-governance"},
- {id:"asic",name:"ASIC REP 798 and May 2026 letter on frontier AI cyber risk",by:"ASIC",status:"guidance",date:"Oct 2024; May 2026",new:true,conf:"reported",
-  what:"REP 798 found licensees' AI governance lagging adoption. ASIC's May 2026 open letter on cyber resilience against frontier AI threats sets board-level expectations and asks that it be tabled at board and risk committees. General licensee obligations apply to AI use.",
-  show:p=>["afs","apra"].includes(p.sector),rel:p=>"direct",why:p=>"You hold or operate under an AFS or credit licence.",url:"https://www.corrs.com.au/insights/ai-governance-asic-and-apra-letters-to-industry-on-emerging-ai-risks"},
- {id:"spf",name:"Scams Prevention Framework",by:"Treasury / ACCC / ASIC / ACMA",status:"in-force",date:"Designated May 2026; obligations 1 Sep 2026",new:true,conf:"official",
+  show:p=>p.sector==="apra",rel:p=>"direct",why:p=>"You are APRA-regulated.",
+  src:[["APRA: Step change in AI risk management","https://www.apra.gov.au/news-and-publications/apra-calls-for-a-step-change-ai-related-risk-management-and-governance"]]},
+ {id:"asic",name:"ASIC REP 798 and the May 2026 letter on AI-accelerated cyber threats",by:"ASIC",status:"guidance",date:"Oct 2024; 8 May 2026",
+  what:"REP 798 found licensees' AI governance at risk of lagging adoption. ASIC's 8 May 2026 open letter calls for urgent cyber uplift as AI accelerates threats, treats cyber resilience as a licensing obligation, and asks that the letter be tabled at board and risk committees.",
+  show:p=>["afs","apra"].includes(p.sector),rel:p=>"direct",why:p=>"You hold or operate under an AFS or credit licence.",
+  src:[["ASIC: REP 798 Beware the gap","https://download.asic.gov.au/media/mtllqjo0/rep-798-published-29-october-2024.pdf"],["ASIC: 26-092MR open letter","https://www.asic.gov.au/about-asic/news-centre/find-a-media-release/2026-releases/26-092mr-asic-calls-for-urgent-cyber-uplift-as-ai-accelerates-cyber-threats"]]},
+ {id:"spf",name:"Scams Prevention Framework",by:"Treasury / ACCC / ASIC / ACMA",status:"in-force",date:"Designated May 2026; obligations 1 Sep 2026",
   what:"Banks, telcos and certain digital platforms are designated sectors with obligations to prevent, detect, disrupt and respond to scams, including AI-enabled scams. AFCA membership required from 1 Sep 2026; sector codes still being finalised.",
-  show:p=>p.sector==="apra"||p.sector==="digital",rel:p=>"check",why:p=>"Check whether your services fall in a designated sector.",url:"https://www.asic.gov.au/regulatory-resources/scams/scams-prevention-framework"},
- {id:"apes",name:"APES 110 technology provisions and APES 320",by:"APESB",status:"in-force",date:"In force; AI projects 2025–26",conf:"reported",
-  what:"Members must apply competence, due care, confidentiality and professional scepticism when relying on technology, including AI; APES 320 quality management should cover AI in engagements. APESB has active AI projects, including a June 2026 update on AI in forensic accounting and valuation.",
-  show:p=>p.sector==="accounting",rel:p=>"direct",why:p=>"You are a public practice.",url:"https://apesb.org.au/review-of-apes-300-and-gn-30-series-for-sustainability-and-technology-ai/"},
- {id:"aps",name:"Policy for the responsible use of AI in government v2.0",by:"Digital Transformation Agency",status:"in-force",date:"15 Dec 2025; impact assessments by 15 Dec 2026",new:true,conf:"official",
+  show:p=>p.sector==="apra"||p.sector==="digital",rel:p=>"check",why:p=>"Check whether your services fall in a designated sector.",
+  src:[["ASIC: Scams Prevention Framework","https://www.asic.gov.au/regulatory-resources/scams/scams-prevention-framework"]]},
+ {id:"apes",name:"APES 110 Code of Ethics and APES 320 Quality Management",by:"APESB",status:"in-force",date:"In force; AI projects 2025–26",
+  what:"Members must apply integrity, objectivity, professional competence and due care, confidentiality and professional behaviour when relying on technology, including AI; APES 320 quality management should cover AI in engagements. APESB has active AI projects, including a June 2026 update on AI in forensic accounting and valuation.",
+  show:p=>p.sector==="accounting",rel:p=>"direct",why:p=>"You are a public practice.",
+  src:[["APESB: APES 320 Quality Management","https://apesb.org.au/wp-content/uploads/2022/02/APES_320_reissued_Feb_2022.pdf"],["APESB: Board papers on AI projects","https://apesb.org.au/review-of-apes-300-and-gn-30-series-for-sustainability-and-technology-ai/"]]},
+ {id:"aps",name:"Policy for the responsible use of AI in government v2.0",by:"Digital Transformation Agency",status:"in-force",date:"15 Dec 2025; impact assessments by 15 Dec 2026",
   what:"Applies to non-corporate Commonwealth entities. Adds mandatory AI impact assessments for in-scope use cases, with a companion assessment tool and procurement guidance. Suppliers should expect agencies to ask for evidence.",
-  show:p=>p.sector==="gov",rel:p=>"direct",why:p=>"You are, or sell to, government.",url:"https://www.digital.gov.au/ai/ai-in-government-policy"},
- {id:"iso",name:"ISO/IEC 42001, 42005, 23894 and NIST AI RMF",by:"ISO/IEC · NIST",status:"voluntary",date:"42005 published May 2025",new:true,conf:"official",
-  what:"42001: certifiable AI management system. 42005 (2025): AI system impact assessment guidance. 23894: AI risk management. NIST AI RMF: govern, map, measure, manage. Map these to the AI6 practices rather than running them in parallel.",
-  show:p=>big(p)||["apra","afs","digital","gov"].includes(p.sector),rel:p=>"check",why:p=>"Useful when customers or regulators want an auditable system.",url:"https://www.iso.org/standard/42005"},
- {id:"eu",name:"EU AI Act",by:"European Union",status:"in-force",date:"Phased; Omnibus deal 7 May 2026",new:true,conf:"reported",
-  what:"Prohibitions and AI literacy duties apply from Feb 2025; general-purpose AI obligations from Aug 2025. A provisional Digital Omnibus agreement (7 May 2026) moves stand-alone high-risk obligations to 2 Dec 2027 and product-embedded high-risk to 2 Aug 2028. Confirm the final adopted text.",
-  show:p=>p.flags.includes("eu"),rel:p=>"direct",why:p=>"You have EU customers, users or operations.",url:"https://www.whitecase.com/insight-alert/eu-agrees-digital-omnibus-deal-simplify-ai-rules"},
- {id:"ethics",name:"Australia's AI Ethics Principles",by:"DISR",status:"voluntary",date:"2019",conf:"official",
+  show:p=>p.sector==="gov",rel:p=>"direct",why:p=>"You are, or sell to, government.",
+  src:[["DTA: AI in government policy","https://www.digital.gov.au/ai/ai-in-government-policy"],["DTA: AI impact assessment tool","https://www.digital.gov.au/ai/impact-assessment-tool"]]},
+ {id:"iso",name:"ISO/IEC 42001, ISO/IEC 42005 and NIST AI RMF",by:"ISO/IEC · NIST",status:"voluntary",date:"42001 (2023); 42005 (2025)",
+  what:"ISO/IEC 42001: certifiable AI management system. ISO/IEC 42005: AI system impact assessment guidance. NIST AI RMF: govern, map, measure, manage. Map these to the AI6 practices rather than running them in parallel.",
+  show:p=>big(p)||["apra","afs","digital","gov"].includes(p.sector),rel:p=>"check",why:p=>"Useful when customers or regulators want an auditable system.",
+  src:[["ISO: ISO/IEC 42001","https://www.iso.org/standard/42001"],["ISO: ISO/IEC 42005","https://www.iso.org/standard/42005"],["NIST: AI Risk Management Framework","https://www.nist.gov/itl/ai-risk-management-framework"]]},
+ {id:"eu",name:"EU AI Act",by:"European Commission",status:"in-force",date:"Phased; amended Jul 2026",
+  what:"Prohibitions and AI literacy duties apply from 2 Feb 2025; general-purpose AI obligations from 2 Aug 2025. The AI Omnibus amendment (in force 27 Jul 2026) moved high-risk obligations to 2 Dec 2027 for stand-alone use cases (e.g. employment, education, biometrics) and 2 Aug 2028 for AI in regulated products.",
+  show:p=>p.flags.includes("eu"),rel:p=>"direct",why:p=>"You have EU customers, users or operations.",
+  src:[["European Commission: AI Act","https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai"]]},
+ {id:"ethics",name:"Australia's AI Ethics Principles",by:"DISR",status:"voluntary",date:"2019",
   what:"Eight principles (wellbeing, human-centred values, fairness, privacy, reliability, transparency, contestability, accountability). Still the values base under AI6.",
-  rel:p=>"indirect",why:p=>"The values your policy should reflect.",url:"https://www.industry.gov.au/publications/guidance-for-ai-adoption"}
+  rel:p=>"indirect",why:p=>"The values your policy should reflect.",
+  src:[["DISR: Australia's AI Ethics Principles","https://www.industry.gov.au/publications/australias-ai-ethics-principles"]]}
 ];
+const REG = id => REGS.find(r => r.id === id);
 
 const TIMELINE = [
- ["2025-05-30","Ransomware payment reporting starts","Cyber Security Act 2024; turnover over $3m.","official"],
- ["2025-06-10","Statutory privacy tort available","Serious invasions of privacy become actionable.","reported"],
- ["2025-07-01","APRA CPS 230 takes effect","Operational risk, critical operations, service providers.","official"],
- ["2025-10-01","AI6 replaces VAISS","Guidance for AI Adoption: six practices replace ten guardrails.","official"],
- ["2025-10-03","Treasury: ACL fit for AI","Final report of the AI and ACL review.","official"],
- ["2025-10-27","No AI copyright exception","Text-and-data-mining exception ruled out.","reported"],
- ["2025-12-02","National AI Plan released","Mandatory guardrails on hold; AI Safety Institute funded.","official"],
- ["2025-12-15","Government AI policy v2.0","Mandatory AI impact assessments for agencies.","official"],
- ["2026-02-18","NSW Digital Work Systems Act","Assented; s 21A duty awaits proclamation.","official"],
- ["2026-04-30","APRA letter on AI","Minimum expectations including AI agents.","official"],
- ["2026-05-07","EU AI Act Omnibus deal","High-risk dates move to Dec 2027 / Aug 2028 (provisional).","reported"],
- ["2026-05-08","ASIC letter on frontier AI cyber risk","Board tabling and 12 actions.","reported"],
- ["2026-06-30","AICD Director's Guide v2","Updated eight elements, SME and NFP checklist.","reported"],
- ["2026-07-01","AML/CTF tranche 2 starts","Accountants, lawyers, conveyancers, real estate.","official"],
- ["2026-08-31","Privacy tranche 2 exposure draft","Consultation closed 18 Sep 2026.","reported"],
- ["2026-09-01","Scams Prevention Framework obligations","Banks, telcos, digital platforms.","official"],
- ["2026-11-10","Frontier AI legislation announced","New AI regulator; bill not yet released.","reported"],
- ["2026-12-10","ADM privacy disclosures commence","APP 1.7–1.9 for APP entities.","reported"],
- ["2026-12-15","Agency AI impact assessments due","Government AI policy v2.0 transition ends.","official"],
- ["2026-12-31","Children's Online Privacy Code","OAIC expects to register by December 2026.","official"],
- ["2027-06-30","Australian AI Standards bill (expected 2027)","Frontier AI obligations; timing unconfirmed.","reported"],
- ["2027-12-02","EU stand-alone high-risk obligations","Subject to final adoption of the Omnibus.","reported"]
+ ["2025-05-30","Ransomware payment reporting starts","Cyber Security Act 2024; turnover over $3m."],
+ ["2025-06-10","Statutory privacy tort available","Serious invasions of privacy become actionable."],
+ ["2025-07-01","APRA CPS 230 takes effect","Operational risk, critical operations, service providers."],
+ ["2025-10-01","AI6 replaces VAISS","Guidance for AI Adoption: six practices replace ten guardrails."],
+ ["2025-10-27","No AI copyright exception","Text-and-data-mining exception ruled out."],
+ ["2025-12-02","National AI Plan released","Mandatory guardrails on hold; AI Safety Institute funded."],
+ ["2025-12-15","Government AI policy v2.0","Mandatory AI impact assessments for agencies."],
+ ["2026-02-18","NSW Digital Work Systems Act","Assented; s 21A duty awaits proclamation."],
+ ["2026-03-31","AML/CTF reforms start","Updated obligations for existing reporting entities."],
+ ["2026-04-30","APRA letter on AI","Minimum expectations including AI agents."],
+ ["2026-05-08","ASIC letter on AI-accelerated cyber threats","Board tabling expected."],
+ ["2026-07-01","AML/CTF tranche 2 starts","Accountants, lawyers, conveyancers, real estate."],
+ ["2026-07-27","EU AI Omnibus in force","High-risk dates move to Dec 2027 / Aug 2028."],
+ ["2026-08-31","Privacy tranche 2 exposure draft","Consultation closed 18 Sep 2026."],
+ ["2026-09-01","Scams Prevention Framework obligations","Banks, telcos, digital platforms."],
+ ["2026-11-10","Frontier AI legislation announced","New AI safety regulator; bill not yet released."],
+ ["2026-12-10","ADM privacy disclosures commence","APP 1.7–1.9 for APP entities."],
+ ["2026-12-15","Agency AI impact assessments due","Government AI policy v2.0 transition ends."],
+ ["2026-12-31","Children's Online Privacy Code","OAIC expects to register by December 2026."],
+ ["2027-06-30","Australian AI Standards bill (expected)","Frontier AI obligations; timing unconfirmed."],
+ ["2027-12-02","EU stand-alone high-risk obligations","Employment, education, biometrics and similar uses."]
 ];
 
 /* ---------- State ---------- */
@@ -467,8 +496,8 @@ const applicable = () => REGS.filter(r => !r.show || r.show(P()));
 /* ---------- Render ---------- */
 function setView(v) { S.view = v; save(); render(); if (location.hash !== "#"+v) history.replaceState(null, "", "#"+v); window.scrollTo({top:0}); }
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => setView(b.dataset.view));
-window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["assess","report","map","changes","tutor"].includes(h) && h !== S.view) { S.view = h; render(); } });
-{ const h = location.hash.slice(1); if (["assess","report","map","changes","tutor"].includes(h)) S.view = h; }
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["assess","report","map","tutor"].includes(h) && h !== S.view) { S.view = h; render(); } });
+{ const h = location.hash.slice(1); if (["assess","report","map","tutor"].includes(h)) S.view = h; }
 
 function render() {
   document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-current", b.dataset.view === S.view ? "page" : "false"));
@@ -478,7 +507,6 @@ function render() {
   if (S.view === "assess") m.innerHTML = S.ack ? assessHTML() : noticeHTML();
   if (S.view === "report") m.innerHTML = reportHTML();
   if (S.view === "map") m.innerHTML = mapHTML();
-  if (S.view === "changes") m.innerHTML = changesHTML();
   if (S.view === "tutor") m.innerHTML = tutorHTML();
   wire();
 }
@@ -486,14 +514,14 @@ function render() {
 function noticeHTML() { return `
   <section class="notice"><h3>For guidance purposes only</h3>
   <p>This is an educational diagnostic for internal planning. It is not legal, regulatory, financial or professional advice and does not create an advisory relationship.</p>
-  <p>Scores are calculated in your browser from your answers. Regulatory content reflects public sources as at 27 November 2026; items marked "reported" rely on law-firm or news reporting rather than the primary text. Verify obligations with a qualified adviser before acting.</p></section>
-  <div class="card"><div class="sec-h"><p class="cap">What's new in the 2026 edition</p><h2>Rebuilt for small business and enterprise</h2></div>
+  <p>Scores are calculated in your browser from your answers. Regulatory content reflects public sources as at 29 November 2026; each item links to its official source. Verify obligations with a qualified adviser before acting.</p></section>
+  <div class="card"><div class="sec-h"><p class="cap">How it works</p><h2>Built for small business and enterprise</h2></div>
   <div class="grid3">
    <div class="mini"><h4>Built on AI6</h4><p>The six essential practices that replaced the Voluntary AI Safety Standard in October 2025.</p></div>
    <div class="mini"><h4>Any size, any sector</h4><p>Micro businesses to APRA-regulated enterprises. Questions and obligations adapt to your profile.</p></div>
    <div class="mini"><h4>Claude on hand</h4><p>Tailor your plan and ask follow-up questions. Everything else works without it.</p></div>
   </div>
-  <div class="actions"><button class="btn pri" id="ack">Acknowledge and start</button><button class="btn" data-go="changes">See what's changed</button></div></div>`; }
+  <div class="actions"><button class="btn pri" id="ack">Acknowledge and start</button><button class="btn" data-go="map">Browse the regulatory map</button></div></div>`; }
 
 function optBtn(q, o, multi, pressed) { return `<button class="opt ${multi?"multi":""}" aria-pressed="${pressed}" data-q="${q}" data-v="${esc(o[0])}"><i class="box"></i><div><b>${esc(o[1])}</b>${o[2]?`<span>${esc(o[2])}</span>`:""}</div></button>`; }
 
@@ -518,16 +546,20 @@ function assessHTML() {
 
 function bars(sc) { return `<div class="ladder">${sc.bySec.map(({sec,pct}) => { const t = tierOf(pct); return `<div class="rung"><div class="nm">${esc(sec.title)}<small>${esc(sec.practice)}</small></div><div class="track" role="img" aria-label="${esc(sec.title)} ${pct}%"><div class="fill" style="width:${pct}%;background:${t[2]}"></div><div class="mark"></div></div><div class="v">${pct}%</div></div>`; }).join("")}</div><p class="legend">Bar colour shows the tier for each practice. The black line marks 70%, the start of managed governance.</p>`; }
 
+function srcLinks(src) { return (src||[]).map(x => `<a href="${esc(x[1])}" target="_blank" rel="noopener">${esc(x[0])}</a>`).join(" · "); }
+function relLabel(rel) { return rel==="direct"?"Applies to you":rel==="check"?"Check if it applies":"Context"; }
+function repCard(r) { const p = P(); return `<div class="reg"><div class="rhead"><div><b>${esc(r.name)}</b><div class="when">${esc(r.by)} · ${esc(r.date)}</div></div><span class="status s-${r.status}">${esc(r.status.replace("-"," "))}</span></div>
+  <p class="why">${esc(r.why(p))}</p><p class="body">${esc(r.what)}</p><p class="srcs"><span class="rel">Official source</span> ${srcLinks(r.src)}</p></div>`; }
 function regCard(r, open) { const p = P(); const rel = r.rel(p); return `<details class="reg" ${open?"open":""}><summary><div><b>${esc(r.name)}</b><div class="when">${esc(r.by)} · ${esc(r.date)}</div></div><span class="status s-${r.status}">${esc(r.status.replace("-"," "))}</span></summary>
-  <p class="why"><span class="rel">${rel==="direct"?"Applies to you":rel==="check"?"Check if it applies":"Context"}</span> · ${esc(r.why(p))}</p><p class="body">${esc(r.what)}</p>
-  <p class="conf">${r.conf==="official"?"Checked against a government or standards-body source":"Based on law-firm or news reporting; confirm against the primary source"}${r.url?` · <a href="${esc(r.url)}" target="_blank" rel="noopener">Source</a>`:""}</p></details>`; }
+  <p class="why"><span class="rel">${relLabel(rel)}</span> · ${esc(r.why(p))}</p><p class="body">${esc(r.what)}</p>
+  <p class="srcs"><span class="rel">Official source</span> ${srcLinks(r.src)}</p></details>`; }
 
 function timelineHTML(onlyFuture) {
   const rows = TIMELINE.filter(t => !onlyFuture || t[0] >= "2026-07-01");
   let placed = false; const out = [];
-  rows.forEach(t => { if (!placed && t[0] > TODAY) { out.push(`<li class="today"><span class="d">27 Nov 2026</span><span class="dot"></span><div class="t"><b>Today</b></div></li>`); placed = true; }
-    const d = new Date(t[0]+"T00:00:00"); const label = t[0]==="2027-06-30" ? "2027 (TBC)" : t[0]==="2026-12-31" ? "Dec 2026" : t[0]==="2026-06-30" ? "Jun 2026" : t[0]==="2025-10-01" ? "Oct 2025" : d.toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"});
-    out.push(`<li class="${t[0]>TODAY?"future":""}"><span class="d">${label}</span><span class="dot"></span><div class="t"><b>${esc(t[1])}</b><p>${esc(t[2])} <span class="conf">· ${t[3]==="official"?"official source":"reported"}</span></p></div></li>`); });
+  rows.forEach(t => { if (!placed && t[0] > TODAY) { out.push(`<li class="today"><span class="d">${fmtDate(TODAY)}</span><span class="dot"></span><div class="t"><b>Today</b></div></li>`); placed = true; }
+    const d = new Date(t[0]+"T00:00:00"); const label = t[0]==="2027-06-30" ? "2027 (TBC)" : t[0]==="2026-12-31" ? "Dec 2026" : t[0]==="2026-06-30" ? "Jun 2026" : t[0]==="2025-10-01" ? "Oct 2025" : fmtDate(t[0]);
+    out.push(`<li class="${t[0]>TODAY?"future":""}"><span class="d">${label}</span><span class="dot"></span><div class="t"><b>${esc(t[1])}</b><p>${esc(t[2])}</p></div></li>`); });
   return `<ol class="timeline">${out.join("")}</ol>`;
 }
 
@@ -561,29 +593,30 @@ function reportHTML() {
    <div class="road">${roadmap(g).map(([h,items]) => `<div class="mini"><h4>${h}</h4><ul>${items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>
   </section>
   <section class="card"><div class="sec-h"><p class="cap">Obligations that apply to you</p><h3 style="font-size:28px">${regs.length} directly relevant, ${applicable().length - regs.length} to check or watch</h3></div>
-   <div class="regs">${regs.map(r => regCard(r,false)).join("")}</div>
+   <div class="regs">${regs.map(repCard).join("")}</div>
    <div class="actions"><button class="btn" data-go="map">Open the full regulatory map</button></div>
   </section>
   <section class="card"><div class="sec-h"><p class="cap">Framework pathway</p><h3 style="font-size:28px">${big(p) ? "AI6 Implementation practices, anchored to ISO/IEC 42001" : "AI6 Foundations, then grow into Implementation practices"}</h3></div>
-   <div class="grid3">${pathway(p).map(x=>`<div class="mini"><h4>${esc(x[0])}</h4><p>${esc(x[1])}</p></div>`).join("")}</div>
+   <div class="grid3">${pathway(p).map(x=>`<div class="mini"><h4>${esc(x[0])}</h4><p>${esc(x[1])}</p><p class="srcs"><span class="rel">Learn more</span> ${srcLinks(x[2])}</p></div>`).join("")}</div>
   </section>
   <section class="claude-box" id="claudeBox"><p class="cap">Tailor with Claude</p>
    <h3 style="font-size:26px;margin:4px 0 8px">Turn this into a plan written for you</h3>
-   <p class="lead" style="font-size:16px">Claude reads your profile, scores and the 27 Nov 2026 snapshot, then writes bespoke principles, a sharper plan and questions to take to your adviser. It uses your own Claude usage and asks first.</p>
+   <p class="lead" style="font-size:16px">Claude reads your profile, scores and the 29 Nov 2026 snapshot, then writes bespoke principles, a sharper plan and questions to take to your adviser. It uses your own Claude usage and asks first.</p>
    <div id="aiOut">${ai ? aiHTML(ai) : ""}</div>
    <div class="actions"><button class="btn sec" id="tailor">${ai ? "Write it again" : "Tailor my plan"}</button><button class="btn" id="stopAi" hidden>Stop</button></div><p class="conf" id="aiNote"></p>
   </section>
   <section class="levelup"><p class="cap">Level up</p><p>${esc(levelUp(sc.overall))}</p></section>
-  <div class="actions"><button class="btn" data-go="assess" id="edit">Edit answers</button><button class="btn" id="copy">Copy board summary</button><button class="btn" id="dl">Download report</button><button class="btn" id="reset">Start over</button></div>
+  <div class="actions"><button class="btn" data-go="assess" id="edit">Edit answers</button><button class="btn" id="copy">Copy board summary</button><button class="btn pri" id="dl">Download PDF report</button><button class="btn" id="reset">Start over</button></div>
   <p class="foot">Not legal or regulatory advice. Generated from your answers; may contain errors or omissions, and laws change. No warranty is given and no liability is accepted for reliance on this report.</p>`;
 }
-function pathway(p) { const r = [["Guidance for AI Adoption (AI6)", big(p) ? "Implementation practices as the operating model; use the VAISS crosswalk for existing work." : "Foundations version, with the government's AI policy and AI register templates."]];
-  if (p.sector==="apra") r.push(["APRA CPS 230 + APRA AI letter","Treat AI inside existing operational risk, information security and accountability frameworks."]);
-  else if (p.sector==="afs") r.push(["ASIC REP 798 + May 2026 letter","Board-level evidence on AI governance, consumer outcomes and cyber resilience."]);
-  else if (p.sector==="accounting") r.push(["APES 110 + APES 320","Professional standards for confidentiality, competence and engagement quality."]);
-  else if (p.sector==="gov") r.push(["Government AI policy v2.0","Impact assessments and transparency statements agencies will expect."]);
-  else r.push(["Privacy Act + OAIC AI guidance","The legal baseline for personal information in AI."]);
-  r.push(big(p) ? ["ISO/IEC 42001 and 42005","An auditable management system and impact assessment method."] : (p.flags.includes("board") ? ["AICD Guide v2 SME checklist","A short board checklist for small organisations."] : ["Quarterly owner review","A 30-minute check of tools, incidents and upcoming dates."]));
+function pathway(p) { const L = id => REG(id).src;
+  const r = [["Guidance for AI Adoption (AI6)", big(p) ? "Implementation practices as the operating model; use the VAISS crosswalk for existing work." : "Foundations version, with the government's AI policy and AI register templates.", L("ai6")]];
+  if (p.sector==="apra") r.push(["APRA CPS 230 + APRA AI letter","Treat AI inside existing operational risk, information security and accountability frameworks.",L("apra")]);
+  else if (p.sector==="afs") r.push(["ASIC REP 798 + May 2026 letter","Board-level evidence on AI governance, consumer outcomes and cyber resilience.",L("asic")]);
+  else if (p.sector==="accounting") r.push(["APES 110 + APES 320","Professional standards for confidentiality, competence and engagement quality.",L("apes")]);
+  else if (p.sector==="gov") r.push(["Government AI policy v2.0","Impact assessments and transparency statements agencies will expect.",L("aps")]);
+  else r.push(["Privacy Act + OAIC AI guidance","The legal baseline for personal information in AI.",[L("apps")[0],L("oaic")[0]]]);
+  r.push(big(p) ? ["ISO/IEC 42001 and 42005","An auditable management system and impact assessment method.",L("iso").slice(0,2)] : (p.flags.includes("board") ? ["AICD Guide v2 SME checklist","A short board checklist for small organisations.",[L("directors")[1]]] : ["Quarterly owner review","A 30-minute check of tools, incidents and upcoming dates, as AI6 Practice 1 recommends.",[L("ai6")[1]]]));
   return r; }
 function levelUp(pct) { return pct < 25 ? "Next rung: name an AI owner and publish one page of AI rules this month. Everything else builds on those two moves."
   : pct < 50 ? "Next rung: build your AI register and run impact checks on the riskiest two uses. That turns good intentions into evidence."
@@ -593,38 +626,21 @@ function levelUp(pct) { return pct < 25 ? "Next rung: name an AI owner and publi
 
 function mapHTML() { const p = P(); const f = S.filter; const has = profileDone();
   let list = f === "applies" && has ? applicable() : REGS;
-  if (f === "new") list = REGS.filter(r => r.new);
   if (["in-force","commencing","announced","proposed"].includes(f)) list = REGS.filter(r => r.status === f);
   if (f === "voluntary") list = REGS.filter(r => ["voluntary","guidance"].includes(r.status));
-  return `<div class="sec-h"><p class="cap">Regulatory map · as at 27 Nov 2026</p><h2>What applies to Australian organisations using AI</h2><p class="lead">${has ? "Filtered to your profile. Switch filters to see everything." : "Complete the profile step to filter this to your organisation."} There is still no general AI Act in Australia: obligations come from existing laws and sector rules.</p></div>
+  return `<div class="sec-h"><p class="cap">Regulatory map · as at 29 Nov 2026</p><h2>What applies to Australian organisations using AI</h2><p class="lead">${has ? "Filtered to your profile. Switch filters to see everything." : "Complete the profile step to filter this to your organisation."} There is still no general AI Act in Australia: obligations come from existing laws and sector rules.</p></div>
   <div class="card"><div class="sec-h"><p class="cap">Key dates</p></div>${timelineHTML(true)}</div>
-  <div class="card"><div class="filters">${[["applies",has?"Applies to me":"All"],["all","Everything"],["in-force","In force"],["commencing","Commencing"],["announced","Announced"],["proposed","Proposed"],["voluntary","Voluntary and guidance"],["new","New since original app"]].map(x=>`<button class="chip" data-f="${x[0]}" aria-pressed="${f===x[0]}">${x[1]}</button>`).join("")}</div>
+  <div class="card"><div class="filters">${[["applies",has?"Applies to me":"All"],["all","Everything"],["in-force","In force"],["commencing","Commencing"],["announced","Announced"],["proposed","Proposed"],["voluntary","Voluntary and guidance"]].map(x=>`<button class="chip" data-f="${x[0]}" aria-pressed="${f===x[0]}">${x[1]}</button>`).join("")}</div>
   <div class="regs">${list.map(r => regCard(r,false)).join("") || "<p>Nothing matches this filter.</p>"}</div></div>`; }
 
-function changesHTML() { return `<div class="sec-h"><p class="cap">What's changed</p><h2>From VAISS to AI6, and a year of new rules</h2><p class="lead">The original app (v5) was built on the Voluntary AI Safety Standard and framed for finance leaders. Since then the national baseline changed, mandatory guardrails were shelved, and sector regulators moved. Here is what changed and what it means.</p></div>
-  <div class="grid2">
-   <div class="card" style="margin:0"><p class="cap">Changed in this app</p><ul style="margin:8px 0 0;padding-left:18px;font-size:15px">
-    <li>Seven sections built on the AI6 practices, replacing VAISS guardrails</li>
-    <li>Profile covers micro businesses to enterprises, any sector, not only finance</li>
-    <li>New questions: AI agents, deepfake fraud, ADM disclosures, AML tranche 2, NSW digital work systems, EU AI Act, children's privacy</li>
-    <li>Regulatory map filtered to your profile, with status and a confidence note on every item</li>
-    <li>Claude tailoring and a tutor you can question</li></ul></div>
-   <div class="card" style="margin:0"><p class="cap">Still the same</p><ul style="margin:8px 0 0;padding-left:18px;font-size:15px">
-    <li>0–3 scoring and five maturity tiers, with the 70% managed marker</li>
-    <li>Calibration check against your self-rating</li>
-    <li>Priority gaps, 90-day roadmap, board summary</li>
-    <li>Runs in your browser; drafts saved on this device only</li></ul></div>
-  </div>
-  <div class="card"><div class="sec-h"><p class="cap">Timeline</p><h3 style="font-size:28px">Regulatory changes, May 2025 to 2027</h3></div>${timelineHTML(false)}</div>`; }
-
-function tutorHTML() { return `<div class="sec-h"><p class="cap">Ask the tutor</p><h2>Questions about AI governance in Australia</h2><p class="lead">Claude answers using the 27 Nov 2026 snapshot in this app and your profile${profileDone()?"":" (complete the profile for tailored answers)"}. It will say when something is outside the snapshot. Guidance only, not legal advice.</p></div>
+function tutorHTML() { return `<div class="sec-h"><p class="cap">Ask the tutor</p><h2>Questions about AI governance in Australia</h2><p class="lead">Claude answers using the 29 Nov 2026 snapshot in this app and your profile${profileDone()?"":" (complete the profile for tailored answers)"}. It will say when something is outside the snapshot. Guidance only, not legal advice.</p></div>
   <div class="card"><div class="chat" id="chat">${S.chat.length ? S.chat.map(m => `<div class="msg ${m.role==="user"?"u":"a"}">${esc(m.content)}</div>`).join("") : `<p style="color:var(--ink2)">Try a question below, or write your own.</p>`}</div>
   <div class="ask"><textarea id="askBox" placeholder="e.g. Do the 10 December privacy changes apply to a 12-person bookkeeping firm?"></textarea><button class="btn pri" id="send">Ask</button><button class="btn" id="stopChat" hidden>Stop</button></div>
   <div class="sugs">${["What changed when AI6 replaced VAISS?","What should a 10-person business do first?","Does the frontier AI announcement affect us?","How do I write an ADM privacy disclosure?","What does APRA's AI letter expect from boards?"].map(s=>`<button class="chip" data-sug="${esc(s)}">${esc(s)}</button>`).join("")}</div>
   <p class="conf" id="chatNote"></p>${S.chat.length?`<button class="btn" id="clearChat" style="margin-top:12px">Clear conversation</button>`:""}</div>`; }
 
 /* ---------- Claude ---------- */
-function snapshotText() { return REGS.map(r => `- ${r.name} [${r.status}; ${r.date}; ${r.conf}]: ${r.what}`).join("\n"); }
+function snapshotText() { return REGS.map(r => `- ${r.name} [${r.status}; ${r.date}; source: ${r.src[0][1]}]: ${r.what}`).join("\n"); }
 function profileText() { const p = P(); if (!profileDone()) return "Profile not completed.";
   return `Size: ${SIZES.find(s=>s[0]===p.size)?.[1]}; turnover: ${p.turnover==="over"?"over $3m":"$3m or less"}; sector: ${SECTORS.find(s=>s[0]===p.sector)?.[1]}; facts: ${p.flags.map(f=>FLAGS.find(x=>x[0]===f)?.[1]).join("; ")||"none"}; AI uses: ${p.uses.map(u=>USES.find(x=>x[0]===u)?.[1]).join("; ")}.`; }
 const errCopy = c => ({not_granted:"Claude wasn't allowed for this page, so this feature is off.",sampling_disabled:"Claude isn't available for this account.",rate_limited:"Too many requests right now. Try again in a minute.",refused:"Claude declined that request. Try rephrasing.",invalid_json:"Claude's answer couldn't be read. Try again.",session_expired:"Please sign in to Claude again."}[c] || "Something went wrong reaching Claude. Try again.");
@@ -643,8 +659,8 @@ async function tailor() {
   const out = $("#aiOut"), btn = $("#tailor"), stop = $("#stopAi"), note = $("#aiNote");
   if (!sample) { note.textContent = "Claude isn't available in this view. Your report above is complete without it."; return; }
   const sc = scores(), g = gaps();
-  const prompt = `You are an Australian AI governance adviser writing for the organisation below. Today is 27 November 2026.
-Use ONLY the regulatory snapshot provided; do not introduce other laws or dates. Where an item is marked "reported", treat it as not yet confirmed. Plain English, second person, no hype, no legal advice disclaimers beyond one short clause.
+  const prompt = `You are an Australian AI governance adviser writing for the organisation below. Today is ${fmtDate(TODAY)}; the snapshot below is as at ${fmtDate(SNAP)}.
+Use ONLY the regulatory snapshot provided; do not introduce other laws or dates. Plain English, second person, no hype, no legal advice disclaimers beyond one short clause.
 
 ORGANISATION: ${profileText()}
 SELF-RATING: ${SELF.find(s=>s[0]===P().self)?.[1]}
@@ -671,8 +687,8 @@ async function ask(text) {
   if (!sample) { note.textContent = "Claude isn't available in this view."; return; }
   S.chat.push({role:"user", content:text}); render();
   const chat = $("#chat"); const bubble = document.createElement("div"); bubble.className = "msg a"; bubble.textContent = "Thinking…"; chat.appendChild(bubble);
-  const rules = `You are the Governance Tutor in the Automation Playground Governance Companion app: a friendly, precise tutor on AI governance for Australian small businesses and enterprises. Today is 27 November 2026.
-Ground answers in the snapshot below. If a question needs facts outside it, say so plainly and suggest the primary source to check; never invent laws, dates, section numbers or penalties. Flag items marked "reported" as not yet confirmed. Keep answers under 250 words, plain English, second person, short paragraphs or a short list. This is guidance, not legal advice.
+  const rules = `You are the Governance Tutor in the Automation Playground Governance Companion app: a friendly, precise tutor on AI governance for Australian small businesses and enterprises. Today is ${fmtDate(TODAY)}; the snapshot below is as at ${fmtDate(SNAP)}.
+Ground answers in the snapshot below. If a question needs facts outside it, say so plainly and suggest the primary source to check; never invent laws, dates, section numbers or penalties. Keep answers under 250 words, plain English, second person, short paragraphs or a short list. This is guidance, not legal advice.
 USER PROFILE: ${profileText()}
 ${allDone()?"THEIR SCORES: "+scores().bySec.map(x=>`${x.sec.title} ${x.pct}%`).join("; "):""}
 SNAPSHOT:
@@ -687,7 +703,7 @@ ${snapshotText()}`;
 /* ---------- Export ---------- */
 function summaryText() { const sc = scores(), p = P(), g = gaps();
   return `AI GOVERNANCE BOARD SUMMARY · Governance Companion · ${new Date().toLocaleDateString("en-AU")}
-Regulatory snapshot as at 27 Nov 2026. Guidance only, not legal advice.
+Regulatory snapshot as at 29 Nov 2026. Guidance only, not legal advice.
 
 Organisation: ${profileText()}
 Overall: ${sc.overall}% (${tierOf(sc.overall)[1]})
@@ -702,9 +718,115 @@ ${roadmap(g).map(([h,a])=>`${h}:\n${a.map(x=>"  - "+x).join("\n")}`).join("\n")}
 Obligations that apply directly:
 ${applicable().filter(r=>r.rel(p)==="direct").map(r=>`- ${r.name} (${r.status}, ${r.date})`).join("\n")}
 `; }
-function reportMarkdown() { const ai = S.ai; let md = "# " + summaryText().replace(/\n/g,"\n");
-  if (ai) { md += `\n## Tailored by Claude\n${ai.headline||""}\n\n${(ai.principles||[]).map(x=>`- **${x.title}**: ${x.description}`).join("\n")}\n\nStrategic watch: ${ai.watch||""}\n\nQuestions for your adviser:\n${(ai.adviser_questions||[]).map(q=>"- "+q).join("\n")}\n`; }
-  md += `\n## Regulatory snapshot (27 Nov 2026)\n${applicable().map(r=>`### ${r.name}\n${r.status} · ${r.date} · ${r.conf}\n\n${r.what}\n${r.url?"\nSource: "+r.url+"\n":""}`).join("\n")}`; return md; }
+function buildPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:"mm", format:"a4"});
+  const W = 210, M = 18, CW = W - 2*M, BOT = 278;
+  const NIGHT=[36,31,32], INK2=[90,82,84], TAN=[255,150,0], IRIS=[78,86,168], MUTED=[246,244,226], LINE=[225,221,205];
+  const T = v => String(v ?? "").replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/…/g,"...").replace(/[^\x00-\xFF]/g,"");
+  const rgb = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
+  const sc = scores(), tier = tierOf(sc.overall), g = gaps(), p = P(), ai = S.ai;
+  const direct = applicable().filter(r => r.rel(p)==="direct"), others = applicable().filter(r => r.rel(p)!=="direct");
+  let y = 0;
+  const font = (size, style="normal", color=NIGHT, face="helvetica") => { doc.setFont(face, style); doc.setFontSize(size); doc.setTextColor(...color); };
+  const lh = size => size * 0.3528 * 1.4;
+  const need = h => { if (y + h > BOT) { doc.addPage(); y = 20; } };
+  const para = (text, size=10, style="normal", color=INK2, x=M, w=CW, face="helvetica") => { font(size, style, color, face);
+    doc.splitTextToSize(T(text), w).forEach(l => { need(lh(size)); font(size, style, color, face); doc.text(l, x, y + lh(size)*0.72); y += lh(size); }); };
+  const h2 = text => { need(22); y += 5; font(16,"normal",NIGHT,"times"); doc.text(T(text), M, y+5); y += 8; doc.setDrawColor(...TAN); doc.setLineWidth(0.7); doc.line(M, y, M+16, y); y += 5; };
+  const bullet = (text, size=9.5, x=M) => { const before = y; need(lh(size)); doc.setFillColor(...TAN); doc.circle(x+1, y+lh(size)*0.45, 0.7, "F"); para(text, size, "normal", INK2, x+4, CW-(x-M)-4); if (y === before) y += lh(size); };
+  const links = (src, prefix) => { const size = 8.5, row = lh(size); need(row); font(size,"bold",INK2); let x = M; doc.text(prefix, x, y+row*0.72); x += doc.getTextWidth(prefix) + 1.5;
+    src.forEach((s,i) => { font(size,"normal",IRIS); const label = T(s[0]); const w = doc.getTextWidth(label);
+      if (x + w > M + CW) { y += row; need(row); x = M + 4; }
+      doc.textWithLink(label, x, y+row*0.72, {url: s[1]}); doc.setDrawColor(...IRIS); doc.setLineWidth(0.15); doc.line(x, y+row*0.72+0.6, x+w, y+row*0.72+0.6); x += w;
+      if (i < src.length-1) { font(size,"normal",INK2); doc.text("   ", x, y+row*0.72); x += doc.getTextWidth("   "); } });
+    y += row; };
+  const rule = () => { need(4); y += 2; doc.setDrawColor(...LINE); doc.setLineWidth(0.2); doc.line(M, y, M+CW, y); y += 3; };
+
+  /* Cover band */
+  const sector = SECTORS.find(s=>s[0]===p.sector)?.[1] || "", size = SIZES.find(s=>s[0]===p.size)?.[1] || "";
+  doc.setFillColor(...TAN); doc.rect(0, 0, W, 60, "F");
+  font(8.5,"bold",NIGHT); doc.text("AUTOMATION PLAYGROUND   |   GOVERNANCE COMPANION", M, 15);
+  font(27,"normal",NIGHT,"times"); doc.text("AI Governance Executive Report", M, 30);
+  font(10.5,"normal",NIGHT); doc.text(T(`${sector}  |  ${size}  |  Turnover ${p.turnover==="over"?"over $3m":"$3m or less"}`), M, 40);
+  doc.text(T(`Prepared ${fmtDate(TODAY)}   |   Regulatory snapshot as at ${fmtDate(SNAP)}`), M, 46.5);
+  font(8.5,"italic",NIGHT); doc.text("Guidance only. Not legal, regulatory, financial or professional advice.", M, 54);
+  y = 70;
+
+  /* Executive summary */
+  font(16,"normal",NIGHT,"times"); doc.text("Executive summary", M, y+5); y += 8; doc.setDrawColor(...TAN); doc.setLineWidth(0.7); doc.line(M, y, M+16, y); y += 6;
+  const top = y, boxW = 50, boxH = 40;
+  doc.setFillColor(...MUTED); doc.roundedRect(M, top, boxW, boxH, 3, 3, "F");
+  font(8,"bold",INK2); doc.text("OVERALL MATURITY", M+5, top+8);
+  font(34,"normal",NIGHT,"times"); doc.text(`${sc.overall}%`, M+5, top+24);
+  doc.setFillColor(...rgb(tier[2])); doc.roundedRect(M+5, top+29, 32, 6.5, 3, 3, "F");
+  font(9,"bold",[255,255,244]); doc.text(T(tier[1]), M+21, top+33.6, {align:"center"});
+  const sorted = [...sc.bySec].sort((a,b)=>a.pct-b.pct), weak = sorted[0], strong = sorted[sorted.length-1];
+  const selfPct = (+p.self - 1) * 25, calib = selfPct - sc.overall, days = Math.round((new Date("2026-12-10T00:00:00") - new Date(TODAY+"T00:00:00")) / 864e5);
+  const pts = [
+    ai?.headline ? ai.headline : `Overall AI governance maturity is ${tier[1]} at ${sc.overall}%, measured against the six AI6 essential practices and core privacy and sector obligations.`,
+    `Weakest practice: ${weak.sec.title} (${weak.pct}%). Strongest: ${strong.sec.title} (${strong.pct}%).`,
+    `${g.length} priority gap${g.length===1?"":"s"} identified. ${direct.length} obligation${direct.length===1?"":"s"} apply directly; ${others.length} more to check or watch.`
+  ];
+  if (calib >= 25) pts.push(`Calibration gap: self-rating is about ${calib} points above the calculated score.`);
+  if (isAPP(p) && days > 0) pts.push(`${days} days until automated decision-making privacy disclosures commence (10 Dec 2026).`);
+  y = top; const rx = M + boxW + 7, rw = CW - boxW - 7;
+  pts.forEach((t,i) => { if (i === 0) { para(t, 10.5, "normal", NIGHT, rx, rw); y += 1.5; } else { doc.setFillColor(...TAN); doc.circle(rx+1, y+lh(9.5)*0.45, 0.7, "F"); para(t, 9.5, "normal", INK2, rx+4, rw-4); y += 0.8; } });
+  y = Math.max(y, top + boxH) + 2;
+
+  /* Scores */
+  h2("Scores by practice");
+  sc.bySec.forEach(({sec, pct}) => { need(9); const t = tierOf(pct), bx = M + 82, bw = CW - 82 - 16;
+    font(9.5,"normal",NIGHT); doc.text(T(sec.title), M, y+4); font(7.5,"normal",INK2); doc.text(T(sec.practice), M, y+7.6);
+    doc.setFillColor(...MUTED); doc.roundedRect(bx, y+1.5, bw, 4.2, 2.1, 2.1, "F");
+    if (pct > 0) { doc.setFillColor(...rgb(t[2])); doc.roundedRect(bx, y+1.5, Math.max(4.2, bw*pct/100), 4.2, 2.1, 2.1, "F"); }
+    doc.setDrawColor(...NIGHT); doc.setLineWidth(0.4); doc.line(bx + bw*0.7, y+0.6, bx + bw*0.7, y+6.6);
+    font(10,"bold",NIGHT); doc.text(`${pct}%`, M+CW, y+5, {align:"right"}); y += 10; });
+  font(7.5,"italic",INK2); need(5); doc.text("Black marker = 70%, the threshold for managed governance. Bar colour shows the tier.", M, y+2); y += 5;
+
+  /* Gaps */
+  h2("Priority gaps");
+  if (!g.length) para("Every answer scored 2 or more. Focus on evidence and continuous improvement.", 10);
+  g.forEach((x,i) => { need(14); font(16,"normal",[217,124,0],"times"); doc.text(String(i+1), M, y+5.5);
+    para(x.q.gap, 10, "bold", NIGHT, M+9, CW-9); para(`${x.sec.title}  |  ${x.q.ref}`, 8, "normal", INK2, M+9, CW-9); y += 2.5; });
+
+  /* Roadmap */
+  h2("90-day plan");
+  const plan = ai && Array.isArray(ai.roadmap) && ai.roadmap.length ? ai.roadmap.slice(0,3).map(r => [r.horizon, (Array.isArray(r.actions)?r.actions:[]).slice(0,5)]) : roadmap(g);
+  plan.forEach(([h, items]) => { need(12); font(11.5,"bold",NIGHT); doc.text(T(h), M, y+4); y += 6.5; items.forEach(it => bullet(it)); y += 2; });
+
+  /* Obligations */
+  h2("Obligations that apply to you");
+  para(`As at ${fmtDate(SNAP)}. Each item links to its official source.`, 8.5, "italic", INK2); y += 2;
+  direct.forEach((r, i) => { need(24); font(10.5,"bold",NIGHT); doc.splitTextToSize(T(r.name), CW).forEach(l => { need(5); doc.text(l, M, y+4); y += 5; });
+    para(`${r.status.replace("-"," ").toUpperCase()}  |  ${r.date}  |  ${r.by}`, 8, "bold", IRIS);
+    para(r.why(p), 9.5, "normal", NIGHT); para(r.what, 9, "normal", INK2); y += 1; links(r.src, "Official source:"); if (i < direct.length-1) rule(); });
+
+  /* Pathway */
+  h2("Framework pathway");
+  para(big(p) ? "AI6 Implementation practices, anchored to ISO/IEC 42001." : "AI6 Foundations, then grow into Implementation practices.", 10, "normal", NIGHT); y += 2;
+  pathway(p).forEach(([name, desc, src]) => { need(16); font(10.5,"bold",NIGHT); doc.text(T(name), M, y+4); y += 5.5; para(desc, 9.5); y += 0.5; links(src, "Learn more:"); y += 3; });
+
+  /* Claude */
+  if (ai) { h2("Tailored recommendations");
+    para("Written by Claude from the answers and the regulatory snapshot. Review before relying on it.", 8.5, "italic", INK2); y += 2;
+    (Array.isArray(ai.principles)?ai.principles:[]).slice(0,6).forEach(x => { need(12); font(10.5,"bold",NIGHT); doc.text(T(x.title), M, y+4); y += 5.5; para(x.description, 9.5); y += 2; });
+    if (ai.watch) { need(14); font(10.5,"bold",[179,38,30]); doc.text("Strategic watch", M, y+4); y += 5.5; para(ai.watch, 9.5, "normal", NIGHT); y += 2; }
+    if (Array.isArray(ai.adviser_questions) && ai.adviser_questions.length) { need(12); font(10.5,"bold",NIGHT); doc.text("Questions for your adviser", M, y+4); y += 6; ai.adviser_questions.slice(0,5).forEach(q => bullet(q)); } }
+
+  /* Watch list */
+  if (others.length) { h2("Also check or watch");
+    others.forEach(r => { need(11); font(9.5,"bold",NIGHT); doc.text(T(r.name), M, y+4); y += 5; para(`${r.status.replace("-"," ")}  |  ${r.date}  |  ${relLabel(r.rel(p))}`, 8, "normal", INK2); links(r.src.slice(0,1), "Source:"); y += 1.5; }); }
+
+  /* Notice */
+  h2("Important notice");
+  para("This report is generated automatically from self-assessment answers and a regulatory snapshot dated " + fmtDate(SNAP) + ". It is for internal planning and education only and is not legal, regulatory, financial, accounting or professional advice. It may contain errors or omissions, and laws and guidance change. Verify obligations against the official sources and with qualified advisers before acting. No warranty is given and no liability is accepted for reliance on this report.", 8.5);
+
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setDrawColor(...LINE); doc.setLineWidth(0.2); doc.line(M, 285, M+CW, 285);
+    font(7.5,"normal",INK2); doc.text("Governance Companion  |  AI Governance Executive Report  |  Guidance only", M, 290); doc.text(`Page ${i} of ${n}`, M+CW, 290, {align:"right"}); }
+  return doc;
+}
 
 /* ---------- Events ---------- */
 function wire() {
@@ -733,8 +855,11 @@ function wire() {
   $("#clearChat")?.addEventListener("click", () => { S.chat = []; save(); render(); });
   if (S.view === "tutor" && document.body.dataset.noclaude) { const n = $("#chatNote"); if (n) n.textContent = "Claude isn't available in this view, so the tutor is off. The rest of the app works normally."; const s = $("#send"); if (s) s.disabled = true; }
   $("#copy")?.addEventListener("click", async () => { try { await navigator.clipboard.writeText(summaryText()); toast("Board summary copied"); } catch (e) { toast("Copy isn't available here; use Download report"); } });
-  $("#dl")?.addEventListener("click", async () => { try { const d = await window.claude?.use?.("downloads"); if (!d) throw 0;
-      await d.save({filename:"ai-governance-report-2026.md", data: reportMarkdown()}); } catch (e) { if (e?.code !== "cancelled") toast("Download isn't available in this view"); } });
+  $("#dl")?.addEventListener("click", async e => { const b = e.currentTarget; b.disabled = true; b.textContent = "Preparing PDF…";
+    try { if (!window.jspdf) throw {code:"nolib"}; const d = await window.claude?.use?.("downloads"); if (!d) throw {code:"unavailable"};
+      const blob = buildPDF().output("blob"); await d.save({filename:`ai-governance-executive-report-${TODAY}.pdf`, data: blob}); }
+    catch (err) { if (err?.code === "nolib") toast("The PDF tool didn't load. Reload the page and try again."); else if (err?.code !== "cancelled") toast("Download isn't available in this view"); }
+    finally { b.disabled = false; b.textContent = "Download PDF report"; } });
   $("#reset")?.addEventListener("click", e => { const b = e.currentTarget; if (b.dataset.sure) { S = {...S, step:0, profile:{size:"",turnover:"",sector:"",flags:[],uses:[],self:""}, answers:{}, ai:null, chat:[]}; save(); setView("assess"); } else { b.dataset.sure = "1"; b.textContent = "Tap again to clear"; } });
 }
 render();
