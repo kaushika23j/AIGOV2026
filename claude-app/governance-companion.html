@@ -176,7 +176,7 @@ select{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1
       <h1>Governance Companion</h1>
       <p>Assess your AI governance against the six essential practices, see which Australian laws and frameworks apply to you, and get a 90-day plan.</p>
     </div>
-    <div class="stamp"><b>Snapshot 29 Nov 2026</b>Regulatory content checked against public sources on this date. Laws move: verify before you act.</div>
+    <div class="stamp"><b>Snapshot as at 10 Dec 2026</b>Regulatory content checked against public sources on this date. Laws move: verify before you act.</div>
   </div>
 </header>
 
@@ -196,7 +196,7 @@ select{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 {
-const SNAP = "2026-11-29";
+const SNAP = "2026-12-10";
 const TODAY = (() => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); })();
 const fmtDate = iso => new Date(iso+"T00:00:00").toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"});
 const $ = (s, r = document) => r.querySelector(s);
@@ -335,7 +335,7 @@ const SECTIONS = [
  ]}
 ];
 
-/* ---------- Regulatory snapshot (29 Nov 2026) ---------- */
+/* ---------- Regulatory snapshot (10 Dec 2026) ---------- */
 /* src: official sources only (regulator, legislation, standards body or issuing body). */
 const isAPP = p => p.turnover==="over" || ["health","apra","afs"].includes(p.sector);
 const big = p => ["medium","large"].includes(p.size);
@@ -524,7 +524,7 @@ function render() {
 function noticeHTML() { return `
   <section class="notice"><h3>For guidance purposes only</h3>
   <p>This is an educational diagnostic for internal planning. It is not legal, regulatory, financial or professional advice and does not create an advisory relationship.</p>
-  <p>Scores are calculated in your browser from your answers. Regulatory content reflects public sources as at 29 November 2026; each item links to its official source. Verify obligations with a qualified adviser before acting.</p></section>
+  <p>Scores are calculated in your browser from your answers. Regulatory content reflects public sources as at 10 December 2026; each item links to its official source. Verify obligations with a qualified adviser before acting.</p></section>
   <div class="card"><div class="sec-h"><p class="cap">How it works</p><h2>Built for small business and enterprise</h2></div>
   <div class="grid3">
    <div class="mini"><h4>Built on AI6</h4><p>The six essential practices that replaced the Voluntary AI Safety Standard in October 2025.</p></div>
@@ -611,7 +611,7 @@ function reportHTML() {
   </section>
   <section class="claude-box" id="claudeBox"><p class="cap">Tailor with Claude</p>
    <h3 style="font-size:26px;margin:4px 0 8px">Turn this into a plan written for you</h3>
-   <p class="lead" style="font-size:16px">Claude reads your profile, scores and the 29 Nov 2026 snapshot, then writes bespoke principles, a sharper plan and questions to take to your adviser. It uses your own Claude usage and asks first.</p>
+   <p class="lead" style="font-size:16px">Claude reads your profile, scores and the 10 Dec 2026 snapshot, then writes bespoke principles, a sharper plan and questions to take to your adviser. It uses your own Claude usage and asks first.</p>
    <div id="aiOut">${ai ? aiHTML(ai) : ""}</div>
    <div class="actions"><button class="btn sec" id="tailor">${ai ? "Write it again" : "Tailor my plan"}</button><button class="btn" id="stopAi" hidden>Stop</button></div><p class="conf" id="aiNote"></p>
   </section>
@@ -638,7 +638,7 @@ function mapHTML() { const p = P(); const f = S.filter; const has = profileDone(
   let list = f === "applies" && has ? applicable() : REGS;
   if (["in-force","commencing","announced","proposed"].includes(f)) list = REGS.filter(r => r.status === f);
   if (f === "voluntary") list = REGS.filter(r => ["voluntary","guidance"].includes(r.status));
-  return `<div class="sec-h"><p class="cap">Regulatory map · as at 29 Nov 2026</p><h2>What applies to Australian organisations using AI</h2><p class="lead">${has ? "Filtered to your profile. Switch filters to see everything." : "Complete the profile step to filter this to your organisation."} There is still no general AI Act in Australia: obligations come from existing laws and sector rules.</p></div>
+  return `<div class="sec-h"><p class="cap">Regulatory map · as at 10 Dec 2026</p><h2>What applies to Australian organisations using AI</h2><p class="lead">${has ? "Filtered to your profile. Switch filters to see everything." : "Complete the profile step to filter this to your organisation."} There is still no general AI Act in Australia: obligations come from existing laws and sector rules.</p></div>
   <div class="card"><div class="sec-h"><p class="cap">Key dates</p></div>${timelineHTML(true)}</div>
   <div class="card"><div class="filters">${[["applies",has?"Applies to me":"All"],["all","Everything"],["in-force","In force"],["commencing","Commencing"],["announced","Announced"],["proposed","Proposed"],["voluntary","Voluntary and guidance"]].map(x=>`<button class="chip" data-f="${x[0]}" aria-pressed="${f===x[0]}">${x[1]}</button>`).join("")}</div>
   <div class="regs">${list.map(r => regCard(r,false)).join("") || "<p>Nothing matches this filter.</p>"}</div></div>`; }
@@ -726,7 +726,7 @@ function wireTutor() { const form = $("#tutorForm"); if (!form) return;
 /* ---------- Export ---------- */
 function summaryText() { const sc = scores(), p = P(), g = gaps();
   return `AI GOVERNANCE BOARD SUMMARY · Governance Companion · ${new Date().toLocaleDateString("en-AU")}
-Regulatory snapshot as at 29 Nov 2026. Guidance only, not legal advice.
+Regulatory snapshot as at 10 Dec 2026. Guidance only, not legal advice.
 
 Organisation: ${profileText()}
 Overall: ${sc.overall}% (${tierOf(sc.overall)[1]})
