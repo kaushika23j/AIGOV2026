@@ -155,6 +155,16 @@ select{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;z-index:9}
 .foot{font-size:13px;color:var(--ink2);margin-top:24px;max-width:80ch}
 @media(max-width:900px){.shell{grid-template-columns:minmax(0,1fr);gap:16px}.rail{position:static;flex-direction:row;flex-wrap:wrap;gap:6px}.rail hr,.rail .steps{display:none}.tab{padding:8px 12px;font-size:14px}.tab small{display:none}.grid3,.road{grid-template-columns:minmax(0,1fr)}}
+.tform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+.tform label{display:grid;gap:6px;font-size:14px;font-weight:500}
+.tform .full{grid-column:1/-1}
+.tform input[type=text],.tform input[type=email],.tform textarea{font:inherit;font-size:16px;font-weight:400;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px 12px;width:100%}
+.tform textarea{min-height:140px;resize:vertical}
+.tform .chk{display:flex;gap:10px;align-items:flex-start;font-weight:400}
+.tform .chk input{margin-top:4px;width:18px;height:18px;accent-color:var(--ink)}
+.tform .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.sent{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:14px;background:var(--card)}
+@media(max-width:600px){.tform{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}.rung{grid-template-columns:minmax(0,1fr) 48px;gap:4px 10px}.rung .nm{grid-column:1/-1}.finding{grid-template-columns:minmax(0,1fr)}.score{text-align:left}.card{padding:18px}.timeline .d{min-width:6em;font-size:13px}.msg{max-width:100%}}
 @media(prefers-reduced-motion:reduce){.fill{transition:none}}
 </style>
@@ -175,7 +185,7 @@ select{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1
     <button class="tab" data-view="assess" id="tab-assess">Assessment<small>Profile + seven sections</small></button>
     <button class="tab" data-view="report" id="tab-report">Your report<small>Scores, gaps, 90-day plan</small></button>
     <button class="tab" data-view="map" id="tab-map">Regulatory map<small>What applies, by status</small></button>
-    <button class="tab" data-view="tutor" id="tab-tutor">Ask the tutor<small>Questions answered by Claude</small></button>
+    <button class="tab" data-view="tutor" id="tab-tutor">Ask the tutor<small>Email your question</small></button>
     <hr>
     <div class="steps" id="steps"></div>
   </nav>
@@ -459,7 +469,7 @@ const TIMELINE = [
 
 /* ---------- State ---------- */
 const KEY = "gov-companion-2026-v1";
-let S = {view:"assess",step:0,profile:{size:"",turnover:"",sector:"",flags:[],uses:[],self:""},answers:{},ai:null,chat:[],ack:false,filter:"applies"};
+let S = {view:"assess",step:0,profile:{size:"",turnover:"",sector:"",flags:[],uses:[],self:""},answers:{},ai:null,tq:{},ack:false,filter:"applies"};
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw), {ai:null}); } catch (e) {}
 if (window.claude?.hot?.data && Object.keys(window.claude.hot.data).length) S = Object.assign(S, window.claude.hot.data);
 window.claude?.hot?.snapshot?.(() => S);
@@ -519,7 +529,7 @@ function noticeHTML() { return `
   <div class="grid3">
    <div class="mini"><h4>Built on AI6</h4><p>The six essential practices that replaced the Voluntary AI Safety Standard in October 2025.</p></div>
    <div class="mini"><h4>Any size, any sector</h4><p>Micro businesses to APRA-regulated enterprises. Questions and obligations adapt to your profile.</p></div>
-   <div class="mini"><h4>Claude on hand</h4><p>Tailor your plan and ask follow-up questions. Everything else works without it.</p></div>
+   <div class="mini"><h4>A tutor on hand</h4><p>Tailor your plan with Claude, or email your question to the tutor. Everything else works without them.</p></div>
   </div>
   <div class="actions"><button class="btn pri" id="ack">Acknowledge and start</button><button class="btn" data-go="map">Browse the regulatory map</button></div></div>`; }
 
@@ -529,7 +539,7 @@ function assessHTML() {
   const i = S.step, last = SECTIONS.length;
   let body;
   if (i === 0) { const p = P(); body = `
-    <div class="sec-h"><p class="cap">Step 1 of 8 · Context</p><h2>Your organisation</h2><p class="lead">This sets which questions you see and which obligations apply. Nothing leaves your browser unless you ask Claude.</p></div>
+    <div class="sec-h"><p class="cap">Step 1 of 8 · Context</p><h2>Your organisation</h2><p class="lead">This sets which questions you see and which obligations apply. Nothing leaves your browser unless you ask Claude or send a question to the tutor.</p></div>
     <div class="card">
      <div class="q"><h3>How many people work in your organisation?</h3><p class="ref">ABS size bands. Larger organisations see the Implementation practices pathway.</p><div class="opts">${SIZES.map(o=>optBtn("size",o,false,p.size===o[0])).join("")}</div></div>
      <div class="q"><h3>Annual turnover</h3><p class="ref">$3m is the Privacy Act small business threshold and the ransomware reporting threshold.</p><div class="opts">${[["under","$3m or less"],["over","More than $3m"]].map(o=>optBtn("turnover",o,false,p.turnover===o[0])).join("")}</div></div>
@@ -633,12 +643,6 @@ function mapHTML() { const p = P(); const f = S.filter; const has = profileDone(
   <div class="card"><div class="filters">${[["applies",has?"Applies to me":"All"],["all","Everything"],["in-force","In force"],["commencing","Commencing"],["announced","Announced"],["proposed","Proposed"],["voluntary","Voluntary and guidance"]].map(x=>`<button class="chip" data-f="${x[0]}" aria-pressed="${f===x[0]}">${x[1]}</button>`).join("")}</div>
   <div class="regs">${list.map(r => regCard(r,false)).join("") || "<p>Nothing matches this filter.</p>"}</div></div>`; }
 
-function tutorHTML() { return `<div class="sec-h"><p class="cap">Ask the tutor</p><h2>Questions about AI governance in Australia</h2><p class="lead">Claude answers using the 29 Nov 2026 snapshot in this app and your profile${profileDone()?"":" (complete the profile for tailored answers)"}. It will say when something is outside the snapshot. Guidance only, not legal advice.</p></div>
-  <div class="card"><div class="chat" id="chat">${S.chat.length ? S.chat.map(m => `<div class="msg ${m.role==="user"?"u":"a"}">${esc(m.content)}</div>`).join("") : `<p style="color:var(--ink2)">Try a question below, or write your own.</p>`}</div>
-  <div class="ask"><textarea id="askBox" placeholder="e.g. Do the 10 December privacy changes apply to a 12-person bookkeeping firm?"></textarea><button class="btn pri" id="send">Ask</button><button class="btn" id="stopChat" hidden>Stop</button></div>
-  <div class="sugs">${["What changed when AI6 replaced VAISS?","What should a 10-person business do first?","Does the frontier AI announcement affect us?","How do I write an ADM privacy disclosure?","What does APRA's AI letter expect from boards?"].map(s=>`<button class="chip" data-sug="${esc(s)}">${esc(s)}</button>`).join("")}</div>
-  <p class="conf" id="chatNote"></p>${S.chat.length?`<button class="btn" id="clearChat" style="margin-top:12px">Clear conversation</button>`:""}</div>`; }
-
 /* ---------- Claude ---------- */
 function snapshotText() { return REGS.map(r => `- ${r.name} [${r.status}; ${r.date}; source: ${r.src[0][1]}]: ${r.what}`).join("\n"); }
 function profileText() { const p = P(); if (!profileDone()) return "Profile not completed.";
@@ -681,24 +685,51 @@ Reply with only JSON: {"headline": "one or two sentences naming their position a
   finally { btn.disabled = false; stop.hidden = true; }
 }
 
-async function ask(text) {
-  text = String(text || "").trim(); if (!text) return;
-  const note = $("#chatNote");
-  if (!sample) { note.textContent = "Claude isn't available in this view."; return; }
-  S.chat.push({role:"user", content:text}); render();
-  const chat = $("#chat"); const bubble = document.createElement("div"); bubble.className = "msg a"; bubble.textContent = "Thinking…"; chat.appendChild(bubble);
-  const rules = `You are the Governance Tutor in the Automation Playground Governance Companion app: a friendly, precise tutor on AI governance for Australian small businesses and enterprises. Today is ${fmtDate(TODAY)}; the snapshot below is as at ${fmtDate(SNAP)}.
-Ground answers in the snapshot below. If a question needs facts outside it, say so plainly and suggest the primary source to check; never invent laws, dates, section numbers or penalties. Keep answers under 250 words, plain English, second person, short paragraphs or a short list. This is guidance, not legal advice.
-USER PROFILE: ${profileText()}
-${allDone()?"THEIR SCORES: "+scores().bySec.map(x=>`${x.sec.title} ${x.pct}%`).join("; "):""}
-SNAPSHOT:
-${snapshotText()}`;
-  const turns = [{role:"user",content:rules}, ...S.chat.slice(-10)];
-  ctl = new AbortController(); const stop = $("#stopChat"), send = $("#send"); stop.hidden = false; send.disabled = true; stop.onclick = () => ctl.abort();
-  try { const {text: ans} = await sample(turns, {cache:false, signal: ctl.signal, onText: ({text}) => { bubble.textContent = text; }});
-    S.chat.push({role:"assistant", content: ans}); save(); render(); }
-  catch (e) { if (e?.text) { S.chat.push({role:"assistant", content: e.text + " [interrupted]"}); } else { S.chat.pop(); } save(); render(); if (e?.code !== "cancelled") { const n = $("#chatNote"); if (n) n.textContent = errCopy(e?.code); } }
-}
+/* ---------- Ask the tutor (email) ---------- */
+const TUTOR_EMAIL = "kaushika@automationplayground.com.au";
+const TUTOR_ENDPOINT = "https://formsubmit.co/ajax/" + TUTOR_EMAIL;
+const TUTOR_SUGS = ["What changed when AI6 replaced VAISS?","What should a 10-person business do first?","Do the 10 December privacy changes apply to us?","How do I write an ADM privacy disclosure?","What does APRA expect from boards on AI?"];
+function tutorContext() { const p = P(); if (!profileDone()) return "Profile not completed.";
+  let t = `Size: ${SIZES.find(s=>s[0]===p.size)?.[1]}; turnover: ${p.turnover==="over"?"over $3m":"$3m or less"}; sector: ${SECTORS.find(s=>s[0]===p.sector)?.[1]}; facts: ${p.flags.map(f=>FLAGS.find(x=>x[0]===f)?.[1]).join("; ")||"none"}; AI uses: ${p.uses.map(u=>USES.find(x=>x[0]===u)?.[1]).join("; ")}.`;
+  if (allDone()) { const sc = scores(); t += `\nOverall score: ${sc.overall}% (${tierOf(sc.overall)[1]}). ` + sc.bySec.map(x=>`${x.sec.title} ${x.pct}%`).join("; "); }
+  return t; }
+function tutorHTML() { const d = S.tq || {};
+  return `<div class="sec-h"><p class="cap">Ask the tutor</p><h2>Send your question to the tutor</h2><p class="lead">Your question is emailed to Kaushika at Automation Playground, who will reply to the email address you give below. Guidance only, not legal advice.</p></div>
+  <div class="card"><form id="tutorForm" class="tform" novalidate>
+    <label>Your name<input type="text" id="tqName" autocomplete="name" maxlength="100" required value="${esc(d.name||"")}"></label>
+    <label>Your email<input type="email" id="tqEmail" autocomplete="email" maxlength="200" required value="${esc(d.email||"")}"></label>
+    <label class="full">Organisation (optional)<input type="text" id="tqOrg" autocomplete="organization" maxlength="150" value="${esc(d.org||"")}"></label>
+    <label class="full">Your question<textarea id="tqQ" maxlength="4000" required placeholder="e.g. Do the 10 December privacy changes apply to a 12-person bookkeeping firm?">${esc(d.q||"")}</textarea></label>
+    <div class="sugs full" style="margin-top:0">${TUTOR_SUGS.map(s=>`<button type="button" class="chip" data-sug="${esc(s)}">${esc(s)}</button>`).join("")}</div>
+    <label class="chk full"><input type="checkbox" id="tqCtx" ${d.ctx?"checked":""}><span>Include my assessment profile${allDone()?" and scores":""} so the answer can be tailored${profileDone()?"":" (complete the profile step first)"}</span></label>
+    <input type="text" id="tqHoney" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <div class="full"><button class="btn pri" type="submit" id="tqSend">Send question</button></div>
+  </form>
+  <p class="conf" id="tqNote" role="status" style="margin-top:12px"></p>
+  ${d.sentAt?`<div class="sent"><b>Question sent ${esc(d.sentAt)}.</b> Kaushika will reply to ${esc(d.email||"your email")}. Check your junk folder if nothing arrives.</div>`:""}
+  <p class="conf" style="margin-top:12px">Your name, email, organisation and question are sent by email through the FormSubmit service. Please don't include confidential client or personal information.</p></div>`; }
+function tutorMailto(f) { const body = `Name: ${f.name}\nEmail: ${f.email}\nOrganisation: ${f.org||"-"}\n\nQuestion:\n${f.q}${f.ctx?"\n\nAssessment context:\n"+tutorContext():""}`;
+  return `mailto:${TUTOR_EMAIL}?subject=${encodeURIComponent("Governance Companion question from "+f.name)}&body=${encodeURIComponent(body.slice(0,1800))}`; }
+function tutorFields() { return {name:$("#tqName").value.trim(), email:$("#tqEmail").value.trim(), org:$("#tqOrg").value.trim(), q:$("#tqQ").value.trim(), ctx:$("#tqCtx").checked}; }
+async function sendQuestion(e) { e.preventDefault();
+  const note = $("#tqNote"), btn = $("#tqSend"), f = tutorFields();
+  if (!f.name || !f.q) { note.textContent = "Please add your name and your question."; return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) { note.textContent = "Please enter a valid email address so the tutor can reply."; return; }
+  if ($("#tqHoney").value) return;
+  btn.disabled = true; btn.textContent = "Sending…"; note.textContent = "";
+  const payload = {name:f.name, email:f.email, _replyto:f.email, organisation:f.org||"-", question:f.q,
+    context: f.ctx ? tutorContext() : "Not shared", sent_from: "Governance Companion", _subject: "Governance Companion question from " + f.name, _template: "table", _captcha: "false"};
+  try { const r = await fetch(TUTOR_ENDPOINT, {method:"POST", headers:{"Content-Type":"application/json", Accept:"application/json"}, body: JSON.stringify(payload)});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || String(j.success) !== "true") throw new Error(j.message || "send failed");
+    S.tq = {name:f.name, email:f.email, org:f.org, q:"", ctx:f.ctx, sentAt: new Date().toLocaleString("en-AU",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}; save(); render(); toast("Question sent to the tutor"); }
+  catch (err) { btn.disabled = false; btn.textContent = "Send question";
+    note.innerHTML = `We couldn't send it from this page. <a href="${esc(tutorMailto(f))}" target="_blank" rel="noopener">Open it in your email app instead</a>, or email ${TUTOR_EMAIL}.`; } }
+function wireTutor() { const form = $("#tutorForm"); if (!form) return;
+  form.addEventListener("submit", sendQuestion);
+  form.addEventListener("input", () => { const f = tutorFields(); S.tq = {...(S.tq||{}), name:f.name, email:f.email, org:f.org, q:f.q, ctx:f.ctx}; save(); });
+  form.addEventListener("change", () => { S.tq = {...(S.tq||{}), ctx: $("#tqCtx").checked}; save(); });
+  document.querySelectorAll("[data-sug]").forEach(b => b.addEventListener("click", () => { const t = $("#tqQ"); t.value = b.dataset.sug; t.focus(); S.tq = {...(S.tq||{}), q: t.value}; save(); })); }
 
 /* ---------- Export ---------- */
 function summaryText() { const sc = scores(), p = P(), g = gaps();
@@ -849,18 +880,14 @@ function wire() {
   document.querySelectorAll("[data-f]").forEach(b => b.addEventListener("click", () => { S.filter = b.dataset.f; save(); render(); }));
   $("#tailor")?.addEventListener("click", tailor);
   if (document.body.dataset.noclaude) { const box = $("#claudeBox"); if (box) box.hidden = true; }
-  $("#send")?.addEventListener("click", () => { const t = $("#askBox"); ask(t.value); });
-  $("#askBox")?.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(e.target.value); } });
-  document.querySelectorAll("[data-sug]").forEach(b => b.addEventListener("click", () => ask(b.dataset.sug)));
-  $("#clearChat")?.addEventListener("click", () => { S.chat = []; save(); render(); });
-  if (S.view === "tutor" && document.body.dataset.noclaude) { const n = $("#chatNote"); if (n) n.textContent = "Claude isn't available in this view, so the tutor is off. The rest of the app works normally."; const s = $("#send"); if (s) s.disabled = true; }
+  wireTutor();
   $("#copy")?.addEventListener("click", async () => { try { await navigator.clipboard.writeText(summaryText()); toast("Board summary copied"); } catch (e) { toast("Copy isn't available here; use Download report"); } });
   $("#dl")?.addEventListener("click", async e => { const b = e.currentTarget; b.disabled = true; b.textContent = "Preparing PDF…";
     try { if (!window.jspdf) throw {code:"nolib"}; const d = await window.claude?.use?.("downloads"); if (!d) throw {code:"unavailable"};
       const blob = buildPDF().output("blob"); await d.save({filename:`ai-governance-executive-report-${TODAY}.pdf`, data: blob}); }
     catch (err) { if (err?.code === "nolib") toast("The PDF tool didn't load. Reload the page and try again."); else if (err?.code !== "cancelled") toast("Download isn't available in this view"); }
     finally { b.disabled = false; b.textContent = "Download PDF report"; } });
-  $("#reset")?.addEventListener("click", e => { const b = e.currentTarget; if (b.dataset.sure) { S = {...S, step:0, profile:{size:"",turnover:"",sector:"",flags:[],uses:[],self:""}, answers:{}, ai:null, chat:[]}; save(); setView("assess"); } else { b.dataset.sure = "1"; b.textContent = "Tap again to clear"; } });
+  $("#reset")?.addEventListener("click", e => { const b = e.currentTarget; if (b.dataset.sure) { S = {...S, step:0, profile:{size:"",turnover:"",sector:"",flags:[],uses:[],self:""}, answers:{}, ai:null}; save(); setView("assess"); } else { b.dataset.sure = "1"; b.textContent = "Tap again to clear"; } });
 }
 render();
 }
