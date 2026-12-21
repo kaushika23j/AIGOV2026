@@ -8,6 +8,6 @@ It replaces the v5 finance-leader assessment (repo root, also served in Lovable)
 - A regulatory map and timeline as at 29 November 2026, with every item linked to its official source (regulator, legislation, standards body or issuing body).
 - A downloadable PDF executive report (jsPDF, loaded from cdnjs) with clickable source links.
 - Optional "Tailor with Claude" plan via the artifact `sample` capability.
-- "Ask the tutor" emails the visitor's question to kaushika@automationplayground.com.au through FormSubmit (formsubmit.co), with a prefilled email (mailto) fallback if the page cannot reach it. FormSubmit sends a one-time activation email to that address before it forwards anything.
+- "Ask the tutor" opens the visitor's own email app with a message to kaushika@automationplayground.com.au already filled in (mailto link); the visitor presses Send. No form service or backend.
 
 Guidance only, not legal advice. Re-check the snapshot (`REGS` and `TIMELINE` arrays) before each release.
